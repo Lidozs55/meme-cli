@@ -1,6 +1,6 @@
 {
   "dataset_id": "curator-v3",
-  "status": "draft",
+  "status": "baselined",
   "design": "docs/benchmark-v5-curator.md",
   "gold_source": "benchmarks/candidate-judgment-v6/labels.jsonl",
   "labels_revision": "2026-11-28-surf-r29-r31 + 2026-11-29-surf-r32-user-reviewed",
