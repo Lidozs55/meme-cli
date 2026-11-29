@@ -239,11 +239,20 @@ describe('candidate-judgment-v6 用户审定', () => {
   const cases = readFileSync('benchmarks/candidate-judgment-v6/cases.jsonl', 'utf8').trim().split('\n').map((l) => JSON.parse(l) as { case_id: string; source_cid: string })
   const excluded = JSON.parse(readFileSync('benchmarks/candidate-judgment-v6/excluded.json', 'utf8')) as { rows: Array<{ source_cid: string }> }
 
-  it('144 条 case/label、22 家族、136 噪音候选', () => {
-    expect(cases).toHaveLength(144)
-    expect(labels).toHaveLength(144)
-    expect(new Set(labels.filter((l) => l.family_id).map((l) => l.family_id)).size).toBe(22)
-    expect(labels.filter((l) => l.candidate_verdict === 'not-meme')).toHaveLength(136)
+  it('169 条 case/label、28 家族、155 噪音候选（含 2026-11-29 第 32 轮增量）', () => {
+    expect(cases).toHaveLength(169)
+    expect(labels).toHaveLength(169)
+    expect(new Set(labels.filter((l) => l.family_id).map((l) => l.family_id)).size).toBe(28)
+    expect(labels.filter((l) => l.candidate_verdict === 'not-meme')).toHaveLength(155)
+  })
+
+  it('豪猫/节金曲毕业入家族；beng 以 sibling 证据入集', () => {
+    expect(labels.find((l) => l.family_id === 'hao-mao')?.canonical_head).toBe('豪猫')
+    expect(labels.find((l) => l.family_id === 'x-jie-jin-qu')?.accepted_canonical_forms).toContain('儿童节金曲')
+    expect(excluded.rows.some((r) => r.source_cid === 'c_67331' || r.source_cid === 'c_79204')).toBe(false)
+    const beng = labels.filter((l) => l.family_id === 'beng')
+    expect(beng.map((l) => l.source_cid).sort()).toEqual(['c_72956', 'c_91053'])
+    expect(labels.find((l) => l.source_cid === 'c_65634')?.family_id).toBe('li-jie-le')
   })
 
   it('AI味判非梗；能工智人标注四字重排；Claude别名与公式槽位正确', () => {
