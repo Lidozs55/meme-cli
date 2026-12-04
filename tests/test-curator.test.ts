@@ -239,11 +239,23 @@ describe('candidate-judgment-v6 用户审定', () => {
   const cases = readFileSync('benchmarks/candidate-judgment-v6/cases.jsonl', 'utf8').trim().split('\n').map((l) => JSON.parse(l) as { case_id: string; source_cid: string })
   const excluded = JSON.parse(readFileSync('benchmarks/candidate-judgment-v6/excluded.json', 'utf8')) as { rows: Array<{ source_cid: string }> }
 
-  it('169 条 case/label、28 家族、155 噪音候选（含 2026-11-29 第 32 轮增量）', () => {
-    expect(cases).toHaveLength(169)
-    expect(labels).toHaveLength(169)
-    expect(new Set(labels.filter((l) => l.family_id).map((l) => l.family_id)).size).toBe(28)
-    expect(labels.filter((l) => l.candidate_verdict === 'not-meme')).toHaveLength(155)
+  it('180 条 case/label、38 家族、154 噪音候选（含 2026-12-04 第 33 轮增量）', () => {
+    expect(cases).toHaveLength(180)
+    expect(labels).toHaveLength(180)
+    expect(new Set(labels.filter((l) => l.family_id).map((l) => l.family_id)).size).toBe(38)
+    expect(labels.filter((l) => l.candidate_verdict === 'not-meme')).toHaveLength(154)
+  })
+
+  it('第 33 轮新增 10 家族；何意味由噪音升级并吸收同形旧候选 c_90241', () => {
+    for (const f of ['he-yi-wei', 'x-no-xiao-qu', 'e-jing-jing', 'kou-ya', 'chong-zhu-x-rong-guang', 'ni-shen-me-guan-jun', 'mo-le', 'we-are-falcons', 'o-hou-hou', 'xia-ku-le']) {
+      expect(new Set(labels.map((l) => l.family_id)).has(f)).toBe(true)
+    }
+    expect(labels.find((l) => l.source_cid === 'c_90241')?.family_id).toBe('he-yi-wei')
+    expect(labels.find((l) => l.family_id === 'x-no-xiao-qu')?.canonical_head).toBe('<X>の小曲')
+    expect(labels.find((l) => l.family_id === 'chong-zhu-x-rong-guang')?.accepted_canonical_forms).toContain('重铸<X>荣光')
+    expect(labels.find((l) => l.family_id === 'o-hou-hou')?.accepted_canonical_forms).toContain('齁齁齁')
+    expect(labels.filter((l) => l.family_id === 'xia-ku-le').map((l) => l.source_cid).sort()).toEqual(['c_104502', 'c_77419'])
+    expect(excluded.rows.some((r) => r.source_cid === 'c_69023')).toBe(true)
   })
 
   it('豪猫/节金曲毕业入家族；beng 以 sibling 证据入集', () => {

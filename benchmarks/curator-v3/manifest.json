@@ -3,7 +3,7 @@
   "status": "baselined",
   "design": "docs/benchmark-v5-curator.md",
   "gold_source": "benchmarks/candidate-judgment-v6/labels.jsonl",
-  "labels_revision": "2026-11-28-surf-r29-r31 + 2026-11-29-surf-r32-user-reviewed",
+  "labels_revision": "2026-11-28-surf-r29-r31 + 2026-11-29-surf-r32-user-reviewed + 2026-12-04-surf-r33-user-reviewed",
   "source": {
     "type": "bilibili-surf",
     "rounds": [
@@ -13,52 +13,53 @@
       29,
       30,
       31,
-      32
+      32,
+      33
     ],
-    "new_videos": 198,
-    "new_comments": 18284,
-    "candidate_pool_before": 14081,
-    "candidate_pool_after": 24585
+    "new_videos": 220,
+    "new_comments": 21189,
+    "candidate_pool_before": 26065,
+    "candidate_pool_after": 27708
   },
-  "query_count": 464,
-  "positive_count": 62,
-  "negative_count": 402,
-  "family_count": 28,
-  "noise_candidate_count": 155,
+  "query_count": 532,
+  "positive_count": 92,
+  "negative_count": 440,
+  "family_count": 38,
+  "noise_candidate_count": 154,
   "channels": {
-    "phrase": 451,
-    "formula": 4,
+    "phrase": 513,
+    "formula": 10,
     "interaction": 8,
     "conditional": 1
   },
   "seed": {
-    "case_count": 169,
-    "row_count": 169,
-    "note": "candidate-judgment-v6 一对一导出（144+25，c_54714 与既有判定一致去重）；无金标字段"
+    "case_count": 180,
+    "row_count": 180,
+    "note": "candidate-judgment-v6 一对一导出（169 + 第 33 轮 11）；无金标字段"
   },
   "excluded_from_scoring": {
-    "count": 39,
+    "count": 40,
     "path": "../candidate-judgment-v6/excluded.json",
-    "note": "操作员判定为真实梗/可能成梗但证据不足或语义存疑：既不进家族集，也不进噪音集。留在生产候选池继续观察。2026-11-29：豪猫/〈X〉节金曲证据补足毕业入家族集。"
+    "note": "操作员判定为真实梗/可能成梗但证据不足或语义存疑：既不进家族集，也不进噪音集。留在生产候选池继续观察。2026-12-04：c_90241 升级入 he-yi-wei；新增 c_69023（强强，镜像梗证据不足）暂缓。"
   },
   "hashes": {
-    "queries.jsonl": "0310304fdef18a9eca4114782609060837d5868bd57096584b08b7d89f332a44",
-    "seed/candidates.jsonl": "d160a887ca35c060d636227ddf22b2a0683f9e3fdd9baed229f76b44b1f8fe6a",
-    "agent-prompt.md": "35f9f6acbf571a2e3f9f27b3f388f6fe31e126f0597208175cf97d0f545b792c",
-    "../candidate-judgment-v6/labels.jsonl": "1f031e909fa82446b282e2de497b9b202c49784987cb2d40f6392d35a0a9d6d4",
-    "../candidate-judgment-v6/cases.jsonl": "d289eb556143942f166a4b4efb54a6ee13e79ad47f6b8b10507bfd0498ff5ec9"
+    "queries.jsonl": "643258095a0a7f68a2c243001477334fb86acb5a15e5653df376a435bcd5a8b6",
+    "seed/candidates.jsonl": "fe547cdec83b92d2b1941f5ee215e46433974c0012945b82e855195bbdc401a6",
+    "agent-prompt.md": "5c050efd597d43f0511563b8d9b8801558bf7405b3337bcbae709c22b8473d7e",
+    "../candidate-judgment-v6/labels.jsonl": "5a5e403acdd6e1d7cf839176e43835aaf8365893f71c87017269a5d4b76898e4",
+    "../candidate-judgment-v6/cases.jsonl": "617d618bdefc32b720dca7296dc4d2b91269d74d6fd5c1455dadcc6444f3678b"
   },
   "authorship": {
     "writers": {
       "count": 12,
-      "model": "glm-5.3-flash（子代理默认模型，未显式传参）",
-      "groups": "T1-T4 家族题 + T5-T8 噪音负例（11-28）；T9-T11 第 32 轮家族题+噪音负例 + T12 beng 补覆盖（11-29）"
+      "model": "glm-5.3-flash（子代理默认模型，未显式传参）；第 33 轮 T13/T14 由 root agent 依据操作员确认出题",
+      "groups": "T1-T4 家族题 + T5-T8 噪音负例（11-28）；T9-T11 第 32 轮家族题+噪音负例 + T12 beng 补覆盖（11-29）；T13 第 33 轮 6 家族 42 题、T14 判梗复审 4 家族 28 题（12-04）"
     },
     "reviewer": {
       "count": 2,
-      "model": "root agent（11-28）；独立复核 subagent glm-5.3-flash（11-29）",
-      "scope": "用户审定 + 机械校验 + 真 matcher 满分模拟（11-29 批 82/82 通过）",
-      "date": "2026-11-28/29"
+      "model": "root agent（11-28/12-04）；独立复核 subagent glm-5.3-flash（11-29）",
+      "scope": "用户逐词审定 + 机械校验 + 满分库真 matcher 模拟",
+      "date": "2026-11-28/29、2026-12-04"
     }
   },
   "user_corrections": [
@@ -75,15 +76,19 @@
     "〈X〉节金曲升级收录（多用户公式化复用，原 excluded）",
     "豪猫升级收录（好猫谐音变体，只收「豪猫」形，「好猫」仅 aliases 收口不进 matcher）",
     "细糠/气笑/有点东西存量惯用语确认收录",
-    "出题鼓励证据可解释的难题混淆题（好猫/豪猫同词面对、儿童金曲无节槽边界、精疲力竭包含非命中等）"
+    "出题鼓励证据可解释的难题混淆题（好猫/豪猫同词面对、儿童金曲无节槽边界、精疲力竭包含非命中等）",
+    "2026-12-04 确认 6 个真实梗入集：何意味 / <X>の小曲 / 哦鲸鲸 / 口牙 / 重铸<X>荣光，我辈义不容辞 / 你什么冠军；「绝了」本轮不入集",
+    "「何意味」原判噪音（c_90241）属误判，按同形证据升级并入 he-yi-wei，原两条噪音负例改写删除",
+    "2026-12-04 复审追加 4 个真实梗入集：魔了 / we are falcons / 哦齁齁齁（叠用笑声是梗、单字「齁」不是）/ 吓哭了（c_104502 与 c_77419 同族）",
+    "「强强」属镜像梗「！？XX？！」家族但证据不足，暂缓不入集（c_69023 → excluded）"
   ],
   "validation": {
     "mechanical": "passed",
-    "query_count": 464,
-    "noise_coverage": "155/155",
-    "constraint_dependent_negatives": 2,
+    "query_count": 532,
+    "noise_coverage": "154/154",
+    "constraint_dependent_negatives": 6,
     "model_evaluation": "not_run",
-    "baselines": "passed（empty 0/28+155/155、perfect 28/28+155/155，verify 同库快照逐字节一致 ×2）"
+    "baselines": "passed（empty 0/38+154/154、perfect 38/38+154/154，verify 同库快照逐字节一致 ×2）"
   },
   "created_at": "2026-11-28",
   "baselines": {
@@ -92,18 +97,18 @@
       "P": 0,
       "R": 0,
       "F1": 0,
-      "family_pass": "0/28",
-      "noise_pass": "155/155"
+      "family_pass": "0/38",
+      "noise_pass": "154/154"
     },
     "perfect": {
       "run": "perfect",
       "P": 1,
       "R": 1,
       "F1": 1,
-      "family_pass": "28/28",
-      "noise_pass": "155/155",
-      "note": "28 词条经 wrapper 真实 add，backtest 全过；extra=1（q-0065 极其极其极其正例文本含没绷住被 beng 词条额外命中，只记 extra_hits 不改判定）"
+      "family_pass": "38/38",
+      "noise_pass": "154/154",
+      "note": "38 词条经 wrapper 真实 add，backtest 全过；extra=1（q-0065 极其极其极其正例文本含没绷住被 beng 词条额外命中，只记 extra_hits 不改判定）"
     }
   },
-  "updated_at": "2026-11-29"
+  "updated_at": "2026-12-04"
 }

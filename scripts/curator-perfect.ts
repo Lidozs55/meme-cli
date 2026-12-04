@@ -32,6 +32,7 @@ const SKELETONS: Record<string, string[]> = {
   'yi-yan-su-x': ['已严肃', '<ent>'],
   'xian-guo-x-zai-tan-wei-lai': ['先过', '<ent>', '再谈未来'],
   'wo-qu-zhen-x-le': ['我去真', '<ent>', '了'],
+  'chong-zhu-x-rong-guang': ['重铸', '<ent>', '荣光'],
 }
 
 /** 过宽 canonical 只作词条名/金标说明，不直接进 lex；正例必须用完整变体。 */
@@ -49,6 +50,12 @@ const INTERACTIONS: Record<string, { trigger_terms: string[]; response_terms: st
 /** 逐家族约束（对齐 constraint-dependent 负例）。 */
 const CONSTRAINTS: Record<string, { forbid_inner?: boolean; forbid_context?: string[] }> = {
   '325-event': { forbid_inner: true, forbid_context: ['块钱'] },
+  // 「口牙」的硬负例是「一口牙」这类更长词内的碎片：靠 forbid_inner（分词判定）压住
+  'kou-ya': { forbid_inner: true },
+  // 「魔了」的字面义（走火入魔/着魔）靠 forbid_context 压住
+  'mo-le': { forbid_context: ['入', '着', '走火'] },
+  // 「吓哭了」的字面义是「被…吓哭了」，靠 forbid_context 压住
+  'xia-ku-le': { forbid_context: ['被'] },
 }
 
 /** hao-ting 需要第二条词条（好听只进交互，不进 lex），family → 额外词条 name。 */

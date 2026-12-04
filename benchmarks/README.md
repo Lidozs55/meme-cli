@@ -4,13 +4,13 @@
 
 ## v5 策展题（`curator-v3`）——当前主基准
 
-设计契约见 [`docs/benchmark-v5-curator.md`](../docs/benchmark-v5-curator.md)。一句话：**被测 agent 拿到候选，自己用 `meme add`/`meme ban` 建库，裁判再用隐藏查询集跑 `meme lookup` 记 TP/TN/FP/FN**。`curator-v3` 累积 2026-11-27/28/29 七轮 surf（round 26–32），规模为 169 条候选、28 个家族、155 个噪音候选、464 条隐藏查询；空库/满分库基线已验收，尚未跑模型评测，详见 [`curator-v3/README.md`](curator-v3/README.md)。
+设计契约见 [`docs/benchmark-v5-curator.md`](../docs/benchmark-v5-curator.md)。一句话：**被测 agent 拿到候选，自己用 `meme add`/`meme ban` 建库，裁判再用隐藏查询集跑 `meme lookup` 记 TP/TN/FP/FN**。`curator-v3` 累积 2026-11-27/28/29 与 12-03 八轮 surf（round 26–33），规模为 180 条候选、38 个家族、154 个噪音候选、532 条隐藏查询；空库/满分库基线已验收，尚未跑模型评测，详见 [`curator-v3/README.md`](curator-v3/README.md)。
 
 红线：主分只能来自库的行为，不能来自 agent 的文字答案；查询集只引用本版本种子候选与金标家族，不得用无关 fixture。题目变化创建新版本，不覆盖旧版；`curator-v1`（71/29/45/264）与 `curator-v2`（82/13/79/249）的数据和成绩均保留。
 
 ## 金标源：candidate-judgment
 
-- **candidate-judgment-v6**：累积金标（round 26–32），169 条 case / 169 条 label / 28 家族 / 155 噪音候选；39 个暂缓/存疑 cid 在 `excluded.json`。
+- **candidate-judgment-v6**：累积金标（round 26–33），180 条 case / 180 条 label / 38 家族 / 154 噪音候选；40 个暂缓/存疑 cid 在 `excluded.json`。
 - **candidate-judgment-v5**：2026-11-27 金标，82 条 case / 82 条 label / 13 家族 / 79 噪音候选。
 - **candidate-judgment-v4**：v1 的 72 题金标源，保留历史溯源。
 
