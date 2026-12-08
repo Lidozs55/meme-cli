@@ -5,7 +5,7 @@
  * 接话向 = search（情境描述，agent 要想起恰当的梗）——检索方向与 lookup 相反，
  *          是"根据别人的话想到一个梗"的路径（BM25+向量 RRF）。
  *
- * 用法：npx tsx scripts/chat-sim.ts [--db <path>]
+ * 用法：npx tsx scripts/chat-sim.ts [--db <path>] [--phonetic <α>]
  */
 import { performance } from 'node:perf_hooks'
 import { join } from 'node:path'
@@ -43,6 +43,8 @@ const CASES: Array<[string, string[], 'understand' | 'recall']> = [
 
 const args = process.argv.slice(2)
 const dbArg = args[args.indexOf('--db') + 1] ?? join(process.env.USERPROFILE ?? '~', '.meme', 'memes.db')
+const phoneticArg = args.indexOf('--phonetic') >= 0 ? Number(args[args.indexOf('--phonetic') + 1]) : undefined
+const phonetic = Number.isFinite(phoneticArg as number) ? { cli: phoneticArg } : { config: resolveConfig().phoneticStrength }
 
 const cfg = resolveConfig()
 const db = connect(dbArg)
@@ -52,7 +54,7 @@ const nVec = (db.prepare('SELECT COUNT(*) AS c FROM meme_vectors').get() as { c:
 const nMemes = (db.prepare('SELECT COUNT(*) AS c FROM memes').get() as { c: number }).c
 const t0 = performance.now()
 await emb.embed(['预热'])
-console.log(`库内词条 ${nMemes}，向量锚点 ${nVec} 条，embed 预热 ${((performance.now() - t0)).toFixed(0)}ms\n`)
+console.log(`库内词条 ${nMemes}，向量锚点 ${nVec} 条，embed 预热 ${((performance.now() - t0)).toFixed(0)}ms，语音 α=${phonetic.cli ?? phonetic.config}\n`)
 
 let luOk = 0
 let luMissExpected = 0
@@ -63,7 +65,7 @@ const lat: number[] = []
 for (const [text, expected, mode] of CASES) {
   const start = performance.now()
   if (mode === 'understand') {
-    const hits = await lookup(db, text, null, cfg.retrieval.vector_threshold, emb)
+    const hits = await lookup(db, text, null, cfg.retrieval.vector_threshold, emb, 3, phonetic)
     const ms = performance.now() - start
     lat.push(ms)
     let got = hits.slice(0, 3).map((h) => h.name)

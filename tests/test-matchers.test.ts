@@ -2,8 +2,8 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { CompiledMatcher, lookup, matchCompiled } from '../src/match/pipeline.ts'
 import { findTerms } from '../src/match/lexicon.ts'
-import { compileTokens, matchSkeleton } from '../src/match/skeleton.ts'
-import { matchInteraction } from '../src/match/interaction.ts'
+import { matchInteraction, compileInteraction } from '../src/match/interaction.ts'
+import { matchSkeletonLiteral } from '../src/match/skeleton.ts'
 import type { PatternSpec } from '../src/models.ts'
 import { save as saveMeme } from '../src/entries.ts'
 import { makeCfg, makeMeme, matcher, noEmbed, openDb, constraints, pattern } from './helpers.ts'
@@ -39,32 +39,37 @@ describe('词表层', () => {
 
 describe('骨架层', () => {
   it('槽位通配命中两槽公式', () => {
-    const pat = compileTokens(['一眼', '<ent>', '鉴定为', '<ent>'])
-    expect(matchSkeleton('一眼原神鉴定为云玩家', pat)).not.toBeNull()
-    expect(matchSkeleton('一眼华为鉴定为遥遥领先', pat)).not.toBeNull()
-    expect(matchSkeleton('今天天气不错', pat)).toBeNull()
+    const tokens = ['一眼', '<ent>', '鉴定为', '<ent>']
+    expect(matchSkeletonLiteral('一眼原神鉴定为云玩家', tokens)).not.toBeNull()
+    expect(matchSkeletonLiteral('一眼华为鉴定为遥遥领先', tokens)).not.toBeNull()
+    expect(matchSkeletonLiteral('今天天气不错', tokens)).toBeNull()
   })
 
   it('命中 span 映射回原文', () => {
-    const pat = compileTokens(['一眼', '<ent>', '鉴定为', '<ent>'])
+    const tokens = ['一眼', '<ent>', '鉴定为', '<ent>']
     const text = '我看了一眼原神鉴定为云玩家，笑死'
-    const hit = matchSkeleton(text, pat)!
+    const hit = matchSkeletonLiteral(text, tokens)!
     expect(text.slice(hit.start, hit.end).startsWith('一眼')).toBe(true)
     expect(text.slice(hit.start, hit.end)).toContain('鉴定为')
+  })
+
+  it('标点阻断字面、任意槽按 token 吞入', () => {
+    expect(matchSkeletonLiteral('一眼，原神鉴定为云玩家', ['一眼', '鉴定为'])).toBeNull()
+    expect(matchSkeletonLiteral('一眼，原神鉴定为云玩家', ['一眼', '<ent>', '鉴定为', '<ent>'])).not.toBeNull()
   })
 })
 
 describe('交互层', () => {
-  const pat: PatternSpec = pattern({
+  const pat = compileInteraction(pattern({
     kind: 'interaction',
-    trigger_terms: ['什么水平'],
-    response_terms: ['你说得对'],
-  })
+    trigger: { lex: ['什么水平'] },
+    response: { lex: ['你说得对'] },
+  }))
 
   it('需要会话上下文且 trigger 在前 ≤2 行', () => {
-    expect(matchInteraction(['华强买瓜什么水平', '你说得对'], pat)).not.toBeNull()
-    expect(matchInteraction(['今天吃什么', '你说得对'], pat)).toBeNull() // 无触发句
-    expect(matchInteraction(['你说得对'], pat)).toBeNull() // 无上文
+    expect(matchInteraction(['华强买瓜什么水平', '你说得对'], pat, 0.5)).not.toBeNull()
+    expect(matchInteraction(['今天吃什么', '你说得对'], pat, 0.5)).toBeNull() // 无触发句
+    expect(matchInteraction(['你说得对'], pat, 0.5)).toBeNull() // 无上文
   })
 })
 
@@ -74,7 +79,7 @@ describe('流水线', () => {
     ctx = { db: openDb(makeCfg().cfg) }
   })
 
-  it('分层去重：骨架层命中唯一', async () => {
+  it('分层去重：骨架层字面命中归 Tier 1', async () => {
     saveMeme(ctx.db, makeMeme({ id: 'm_0001', name: '急', matcher: null }))
     saveMeme(ctx.db, makeMeme({
       id: 'm_0002', name: '一眼X鉴定为Y', class: 'formula',
@@ -83,7 +88,8 @@ describe('流水线', () => {
     const hits = await lookup(ctx.db, '一眼原神鉴定为云玩家', null, 0.6, noEmbed())
     expect(hits).toHaveLength(1)
     expect(hits[0].meme_id).toBe('m_0002')
-    expect(hits[0].tier).toBe(2)
+    expect(hits[0].tier).toBe(1)
+    expect(hits[0].confidence).toBe(0.9)
   })
 
   it('约束否决的词条不得有向量回声', async () => {

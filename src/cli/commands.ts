@@ -58,10 +58,26 @@ const sv = (p: Parsed, k: string): string[] => {
 const SOURCES = ['surf', 'lookup', 'note', 'edit'] as const
 const LEVELS = ['brief', 'card', 'full'] as const
 
-const backtestLine = (bt: { hit_rate: number; holdout_size?: number; fp_rate: number; negatives?: number } | null): string => {
+const backtestLine = (bt: {
+  hit_rate: number; holdout_size?: number; fp_rate: number; negatives?: number
+  phonetic_hits?: number; phonetic_false_positives?: number
+  phonetic_full_scan?: { scanned: number; hits: number }
+} | null): string => {
   if (!bt) return ''
-  return `\n  backtest: 命中 ${Math.round(bt.hit_rate * 100)}%${bt.holdout_size !== undefined ? `（留出 ${bt.holdout_size}）` : ''}`
+  let line = `\n  backtest: 命中 ${Math.round(bt.hit_rate * 100)}%${bt.holdout_size !== undefined ? `（留出 ${bt.holdout_size}）` : ''}`
     + `｜误报 ${(bt.fp_rate * 100).toFixed(1)}%${bt.negatives !== undefined ? `（${bt.negatives} 负例）` : ''}`
+  const ph = (bt.phonetic_hits ?? 0) + (bt.phonetic_false_positives ?? 0)
+  if (ph > 0) line += `｜语音新增：命中 +${bt.phonetic_hits ?? 0} / 误报 +${bt.phonetic_false_positives ?? 0}`
+  const full = bt.phonetic_full_scan
+  if (full) line += `｜全量语音diff：${full.hits}/${full.scanned} 条为 Tier 2 新增命中`
+  return line
+}
+
+/** 音译候选行：英文词条与库内中文词条互为空耳时给出观察建议（不写 aliases）。 */
+const translitLine = (list: Array<{ id: string; name: string; score: number }>): string => {
+  if (!list.length) return ''
+  const items = list.map((s) => `${s.name}（${s.id}，${s.score.toFixed(3)}）`).join('；')
+  return `\n  音译候选：${items}`
 }
 
 /** entry 文件加载：--entry-file（主） / --entry-json（内联）二选一，必给——归纳由操作员亲写，无外部归纳器。 */
@@ -97,6 +113,7 @@ async function runLookup(p: Parsed, rt: Runtime): Promise<CmdOut> {
   const hits = await doLookup(
     rt.db(), text, lines,
     rt.cfg.retrieval.vector_threshold, getEmbedder(rt.cfg.retrieval.embed_model),
+    3, { cli: n(p, 'phonetic'), config: rt.cfg.phoneticStrength },
   )
   const payloadHits: Record<string, Json>[] = []
   const humanLines: string[] = []
@@ -106,6 +123,7 @@ async function runLookup(p: Parsed, rt: Runtime): Promise<CmdOut> {
       span: [h.start, h.end], excerpt: h.excerpt.slice(0, 24),
       tier: h.tier, confidence: Math.round(h.confidence * 1000) / 1000, method: h.method,
     }
+    if (h.phonetic_score !== undefined) d.phonetic_score = Math.round(h.phonetic_score * 1000) / 1000
     const m = getMeme(rt.db(), h.meme_id)
     if (m && !b(p, 'bare')) {
       // 玩梗卡内联：释义 + 前两条用法 + 禁忌（agent 拿到即可接梗）
@@ -182,9 +200,10 @@ async function runAddCmd(p: Parsed, rt: Runtime): Promise<CmdOut> {
   const res = await runAddEntry(db, rt.cfg, entry, {
     cids: sv(p, 'cid'), text, force: b(p, 'force'),
     match_aliases: b(p, 'match-aliases'), holdout_texts: sv(p, 'holdout-text'),
+    full_phonetic_scan: b(p, 'full-phonetic-scan'),
   })
   const [cardText, cardDict] = cards.card(res.meme)
-  let human = `已入库（observing）：\n${cardText}${backtestLine(res.backtest)}`
+  let human = `已入库（observing）：\n${cardText}${backtestLine(res.backtest)}${translitLine(res.transliteration_suggestions)}`
   for (const w of res.warnings) human += `\n  ⚠ ${w}`
   return { payload: { ...addResultToDict(res), card: cardDict }, human }
 }
@@ -196,9 +215,10 @@ async function runIterateCmd(p: Parsed, rt: Runtime): Promise<CmdOut> {
   const res = await runIterate(rt.db(), rt.cfg, mid, {
     entry, force: b(p, 'force'), cids: sv(p, 'cid'), text: s(p, 'text'),
     match_aliases: b(p, 'match-aliases'), holdout_texts: sv(p, 'holdout-text'),
+    full_phonetic_scan: b(p, 'full-phonetic-scan'),
   })
   const [cardText, cardDict] = cards.card(res.meme)
-  let human = `已修订（${res.meme.id} 保持 ${res.meme.state}）：\n${cardText}${backtestLine(res.backtest)}`
+  let human = `已修订（${res.meme.id} 保持 ${res.meme.state}）：\n${cardText}${backtestLine(res.backtest)}${translitLine(res.transliteration_suggestions)}`
   for (const w of res.warnings) human += `\n  ⚠ ${w}`
   return { payload: { ...addResultToDict(res), card: cardDict, action: 'iterate' }, human }
 }
@@ -299,6 +319,7 @@ async function runSurfCmd(p: Parsed, rt: Runtime): Promise<CmdOut> {
     roundSize,
     noFetch: b(p, 'no-fetch'),
     probe: sv(p, 'probe'),
+    phonetic: n(p, 'phonetic'),
     // 不给 --round-size：agent 一次拿全量（不翻页）；显式给了就按页切，
     // 让这个 flag 名副其实，且不改变默认行为
     full: roundSize === undefined,
@@ -496,6 +517,7 @@ export const COMMANDS: Record<string, CmdDef> = {
     opts: {
       ctx: { type: 'string', multiple: true, desc: '会话上文行（按时间序；待查文本作末行参与匹配）' },
       bare: { type: 'boolean', desc: '精简输出：只列命中不附卡片' },
+      phonetic: { type: 'number', desc: '语音匹配强度 α（0-1；0=全局关闭，覆盖词条级与配置默认）' },
     },
     run: runLookup,
   },
@@ -530,6 +552,7 @@ export const COMMANDS: Record<string, CmdDef> = {
       'entry-file': { type: 'string', desc: '词条 JSON 文件路径（主通道，必给其一）' },
       'entry-json': { type: 'string', desc: '词条 JSON 内联（短 entry）' },
       force: { type: 'boolean', desc: 'backtest 未达标仍入库（纯向量降级，进审计）' },
+      'full-phonetic-scan': { type: 'boolean', desc: '显式全量语料湖 Phonetic Diff（慢；默认只扫 backtest 负例采样）' },
     },
     run: runAddCmd,
   },
@@ -545,6 +568,7 @@ export const COMMANDS: Record<string, CmdDef> = {
       'match-aliases': { type: 'boolean', desc: '把非槽位 aliases 合并进 lex matcher（交互梗除外）' },
       'holdout-text': { type: 'string', multiple: true, desc: '显式留出例句（可重复）；交互梗可用“上句：X 本句：Y”' },
       force: { type: 'boolean', desc: 'backtest 未达标仍更新；恢复 matcher 缺独立证据时也可显式绕过（进审计）' },
+      'full-phonetic-scan': { type: 'boolean', desc: '显式全量语料湖 Phonetic Diff（慢；默认只扫 backtest 负例采样）' },
     },
     run: runIterateCmd,
   },
@@ -597,6 +621,7 @@ export const COMMANDS: Record<string, CmdDef> = {
       'round-size': { type: 'number', desc: '每页呈现条数（默认取配置）；不给则一次返回全部过门条目，给了则按页切（第 0 页，后续页用 check --page）' },
       'no-fetch': { type: 'boolean', desc: '不联网获取，但仍执行一轮：认领群聊、更新证据、重算状态与收割' },
       probe: { type: 'string', multiple: true, desc: '定向搜索探测词（需 meme auth login 登录态）' },
+      phonetic: { type: 'number', desc: '本轮语音匹配强度 α（0-1；0=本轮关闭，覆盖词条级与配置默认）' },
     },
     run: runSurfCmd,
   },

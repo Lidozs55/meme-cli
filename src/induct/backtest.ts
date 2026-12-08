@@ -3,9 +3,10 @@
  * 归纳质量由此第一次成为可测量、可回归的工程指标；原始湖兼任负例语料。
  */
 import type { DatabaseSync } from 'node:sqlite'
+import type { Row } from '../db.ts'
 import { randomNegativeComments, makeRng } from '../lake.ts'
 import { CompiledMatcher, matchCompiled } from '../match/pipeline.ts'
-import { matchTokensTerms } from '../match/skeleton.ts'
+import { matchSideLiteral } from '../match/skeleton.ts'
 import type { Meme } from '../models.ts'
 
 /** 含"上句：X 本句：Y"标记的文本拆为会话上下文（交互梗的对话式例句曾是单行文本，无 ctx 则 tier 3 永不触发）。 */
@@ -38,6 +39,13 @@ export interface BacktestResult {
   passed: boolean
   missed: string[] // 漏报样本（修订用）
   false_hits: string[] // 误报样本（修订用）
+  /** Phonetic Diff：留出集中靠 Tier 2 才拿到的命中数（字面层本会漏报）。 */
+  phonetic_hits: number
+  /** Phonetic Diff：负例中仅由 Tier 2 触发的误报数与样例（审计用）。 */
+  phonetic_false_positives: number
+  phonetic_samples: string[]
+  /** 显式 `--full-phonetic-scan` 时：整库扫描的 Tier 2 新增命中（默认不做全量扫）。 */
+  phonetic_full_scan?: { scanned: number; hits: number; samples: string[] }
 }
 
 export function backtestToDict(r: BacktestResult): Record<string, unknown> {
@@ -47,7 +55,35 @@ export function backtestToDict(r: BacktestResult): Record<string, unknown> {
     negatives: r.negatives, false_positives: r.false_positives,
     fp_rate: Math.round(r.fp_rate * 1000) / 1000,
     passed: r.passed,
+    phonetic_hits: r.phonetic_hits,
+    phonetic_false_positives: r.phonetic_false_positives,
+    phonetic_samples: r.phonetic_samples,
+    ...(r.phonetic_full_scan ? { phonetic_full_scan: r.phonetic_full_scan } : {}),
   }
+}
+
+/**
+ * 全量语料湖 Phonetic Diff（显式 CLI 开关才跑）：逐条匹配只统计 Tier 2 新增命中。
+ * 采样级 diff 在 runBacktest 的负例环里；这里用于操作员显式要求纵向审计时。
+ */
+export function fullScanPhonetic(
+  db: DatabaseSync, cm: CompiledMatcher,
+): { scanned: number; hits: number; samples: string[] } {
+  const stmt = db.prepare('SELECT message FROM lake_comments')
+  let scanned = 0
+  let hits = 0
+  const samples: string[] = []
+  for (const row of stmt.iterate() as Iterable<Row>) {
+    const text = row.message as string
+    if (!text) continue
+    scanned += 1
+    const hit = matchCompiled(cm, text, null)
+    if (hit && hit.tier === 2) {
+      hits += 1
+      if (samples.length < 10) samples.push(`${text.slice(0, 40)} → ${hit.excerpt.slice(0, 16)}`)
+    }
+  }
+  return { scanned, hits, samples }
 }
 
 export function runBacktest(
@@ -72,6 +108,7 @@ export function runBacktest(
   const res: BacktestResult = {
     holdout_size: 0, hits: 0, hit_rate: 0, negatives: 0,
     false_positives: 0, fp_rate: 0, passed: false, missed: [], false_hits: [],
+    phonetic_hits: 0, phonetic_false_positives: 0, phonetic_samples: [],
   }
   const pairedPositives: Array<[string, string[] | null]> = positiveTexts
     .map((t, i) => [t, opts.holdout_ctx?.[i] ?? null] as [string, string[] | null])
@@ -96,7 +133,7 @@ export function runBacktest(
   if (interaction) {
     const pairs = ht.map((t, i) => [t, hc[i] ?? null] as [string, string[] | null]).filter(([t, ctx]) =>
       Boolean(ctx && (meme.matcher?.patterns ?? []).some((p) => p.kind === 'interaction'
-        && matchTokensTerms(ctx[0], p.trigger_tokens, p.trigger_terms))))
+        && matchSideLiteral(p.trigger, ctx[0]))))
     ht = pairs.map(([t]) => t)
     hc = pairs.map(([, ctx]) => ctx)
   }
@@ -104,8 +141,12 @@ export function runBacktest(
   ht.forEach((t, i) => {
     const ctx = hc[i] ?? null
     const hit = matchCompiled(matcher, t, ctx)
-    if (hit && hit.tier >= 1 && hit.tier <= 3) res.hits += 1
-    else res.missed.push(t)
+    if (hit && hit.tier >= 1 && hit.tier <= 3) {
+      res.hits += 1
+      if (hit.tier === 2) res.phonetic_hits += 1
+    } else {
+      res.missed.push(t)
+    }
   })
   res.hit_rate = res.holdout_size ? res.hits / res.holdout_size : 0
 
@@ -124,6 +165,10 @@ export function runBacktest(
     if (hit && hit.tier >= 1 && hit.tier <= 3) {
       res.false_positives += 1
       if (res.false_hits.length < 15) res.false_hits.push(t)
+      if (hit.tier === 2) {
+        res.phonetic_false_positives += 1
+        if (res.phonetic_samples.length < 10) res.phonetic_samples.push(`${t.slice(0, 40)} → ${hit.excerpt.slice(0, 16)}`)
+      }
     }
   }
   res.fp_rate = res.negatives ? res.false_positives / res.negatives : 0

@@ -45,13 +45,13 @@ npm i -g dsh-meme
 
 | 命令 | 作用 |
 | --- | --- |
-| `meme lookup <text>` | 识别文本中的梗——命中返回玩梗卡（hits[].card），一次调用即可接梗；交互梗 `--ctx` 给会话上文 |
+| `meme lookup <text>` | 识别文本中的梗——命中返回玩梗卡（hits[].card），一次调用即可接梗；交互梗 `--ctx` 给会话上文；`--phonetic 0` 可关闭语音层 |
 | `meme search <query>` | 模糊回忆式检索（BM25 + 例句级向量混合，RRF） |
 | `meme show <ref>` | 词条分级输出（`--level brief\|card\|full`） |
 | `meme add` | 收录：`--entry-file`/`--entry-json` 亲写词条（必给其一，闸门全保留）；`--cid` 可重复，`--text` 精确/唯一解析，`--holdout-text` 可重复，`--match-aliases` 可选开启别名匹配 |
 | `meme iterate <mid>` | 修订词条：原位更新，保留 id/state/stats；同样支持多个 `--cid`、`--holdout-text` 与 `--match-aliases` |
 | `meme edit <mid>` | 轻量修订（`--variant` / `--drift` / `--promote` / `--kill` / `--gist` / `--revive`） |
-| `meme surf` | 执行一轮 B站获取（或 `--no-fetch` 不联网但仍推进轮次）→ 证据更新 → 状态重算 → 呈现当前过门条目 |
+| `meme surf` | 执行一轮 B站获取（或 `--no-fetch` 不联网但仍推进轮次）→ 证据更新 → 状态重算 → 呈现当前过门条目；`--phonetic 0` 本轮关闭语音层 |
 | `meme check` | 只读查看当前窗口内过门条目；支持 `--focus`/`--page`/`--round-size`，不写轮次、不认领 QQ、不收割、不写 kv |
 | `meme ban <head...>` | 精确归一化词头封禁，跨 phrase/copy/skeleton/image；不做子串或语义家族封禁 |
 | `meme allow <head...>` | 精确解除封禁，并恢复被该封禁压住的候选资格 |
@@ -93,6 +93,7 @@ CLI 是独立进程，读不到 harness profile 的 cordis 配置——单源配
     "max_fp": 0.02                      // 负例误报率门槛
   },
   "detect": { "generic_extra": ["希望"] }, // 追加停用词（meme ban 沉淀的 generic_auto 之外）
+  "phonetic_strength": 0.5,             // 语音匹配全局强度 α（0-1；0 = 全局关闭）
   "qq": {                               // 可选：QQ 群聊 bot（不配或留空 = 不启动）
     "app_id": "",                       // QQ 开放平台（q.qq.com）机器人 AppID；QQBOT_APPID 环境变量可覆盖
     "app_secret": "",                   // 对应 AppSecret；QQBOT_SECRET 环境变量可覆盖
@@ -119,6 +120,33 @@ CLI 是独立进程，读不到 harness profile 的 cordis 配置——单源配
 - 一期不做：流式回复、斜杠命令（/new 等）、配对码、富媒体交互。未配置 `qq` 段时插件行为与过去完全一致（纯 B站模式）。
 - 采集全程静默：写库失败只记日志丢弃，绝不影响群聊会话与 skill。
 
+## 语音匹配（v0.15，breaking：tier 重编号 + MatcherSpec 结构）
+
+中文网络梗大量用同音/近音替换（`豪猫`←`好猫`、`伟大无需多言`←`味大无需多盐`、`好像串了`←`好像穿了`）与汉英混排的局部首字母缩写（`伟大无需dy`）。匹配管道因此扩为 4-Tier：
+
+| tier | 来源 | 置信度 | 说明 |
+| :---: | :--- | :---: | :--- |
+| 1 | 字面精确 | lex 0.95 / skeleton 0.90 | lex 走 `raw.indexOf` 快路径；骨架走字级 CellMatcher |
+| 2 | 连续语音 θ ≤ S < 1 | `0.72 + 0.18·S` | 同音同调 0.90、同音异调 0.75、模糊近音 0.50、首字母 0.25；任一位置 0 直接否决 |
+| 3 | 交互位 | 0.80 | trigger/response 内部复用同一匹配器 |
+| 4 | 向量兜底 | ≤ 0.70 | 不变 |
+
+**breaking note**：`MatchHit.tier` 从「①词表 ②骨架 ③交互 ④向量」改为「①字面 ②语音 ③交互 ④向量」（骨架字面与词表合并为 Tier 1）；`MatcherSpec` 的 interaction 模式由扁平 `trigger_terms/tokens + response_terms/tokens` 改为 `trigger: {lex, skel} / response: {lex, skel}`——旧库与旧 entry 在读取层自动迁移，写入一律新结构。`MatchHit` 新增可选 `phonetic_score`。
+
+- **强度 α**：`--phonetic`（CLI 运行时，`0` = 全局关闭）> `matcher.phonetic_strength`（词条级）> `config.phonetic_strength`（默认 0.5）。
+- **词条级护栏**：`matcher.phonetic` 覆写多音字目标读音（数字声调 `"mao2"` 或注音符号 `"māo"`，长度须等于片段汉字数）；`matcher.exclude_surface` 只否决 Tier 2 命中的正字（如 `["好猫"]`），不影响字面命中；固定汉字数 ≤1 的单字梗永不参与语音扩散。
+- **门槛**：`θ = 1 − α·tol(L)`，`tol = 0.7·(1 − e^(−0.55(L−1)))`（L = 固定汉字数 + 字面英文锚 + 骨架槽位，标点不计；固定汉字数 ≤1 时 tol=0）。
+- **写路径**：backtest 额外输出 `phonetic_hits / phonetic_false_positives / phonetic_samples`（Phonetic Diff），`meme add/iterate` 的人读回执会显示「语音新增：命中 +N / 误报 +M」；surf 的 Tier 2 命中计入 `wild_freq_30d` 并以「谐音形态」动态提示（不自动写 aliases）。
+- **benchmark**：`scripts/phonetic-sweep.ts` 在真实库上扫 α 的误报曲线（切片与结果见 `docs/near-sound-adaptation.md` §7）。
+
+### 跨语种空耳（v0.16，写路径）
+
+英文名/新造词 ↔ 中文空耳（`Claude` ↔ `克劳德`、`heavy god` ↔ `还未尬到`）只做**发现提示**，不进实时匹配：
+
+- 读音：`cmu-pronouncing-dictionary`（ISC，按需懒加载）+ 未登录词自然拼读兜底（专名/新词）；ARPAbet → 近似拼音音节，与中文侧做「1 词对 1–3 汉字音节」的加权编辑距离。
+- 出口：`surf` 候选关联 `related: [{ type: 'transliteration' }]`（候选行显示「音译？」）；`meme add/iterate` 回执与审计里的 `transliteration_suggestions`（只提示，不写 `aliases`）。
+- 门槛：`TRANSLIT_MIN_SCORE = 0.66`；专名守卫排除普通小写词（`play`）与缩写（`UI/hhh`），借词（`coffee`/`baby`）走显式 `lex` 别名。标定见 `benchmarks/transliteration-v1/` 与 `docs/near-sound-adaptation.md` §7.1。
+
 ## 发现端架构（v0.13 起：两套统计抽取器 + 图梗 + 群聊入池，文献依据见 docs/references.md）
 
 抽取层（src/detect/extract.ts）替代旧 6 通道特判：
@@ -135,7 +163,7 @@ CLI 是独立进程，读不到 harness profile 的 cordis 配置——单源配
 
 **池卫生**（每轮自愈）：**包含族合并**（互为包含且视频重合 ≥50% → 并入终身计数更高方；容器守卫：keeper 视频量超被吸收方 8 倍不得吸收——"感觉"不吞"感觉不如"）+ **固定⊂模板吸并**（固定头是模板核心的扩展实例且视频重合 → 并给模板；模板核心本身永不被自己的模板吸收）+ **自推垃圾剪枝**（同一作者同一句跨 ≥2 视频的 phrase 切片删除；整句复读走 copy 通道免剪）。候选可重建：规则修复后跑 `npx tsx scripts/rebuild.ts --apply` 按湖重放（先预览）。
 
-**部署生命周期（v0.13 起，区分开发期与部署期）**：开发期（默认）一切保留、可重建可回放；部署期的存储与注意力有界，由三个常数控制（`lifecycle` 配置）——**存活窗口** `surf_survive_rounds=7`（末次证据超过 7 轮的候选休眠：不评估、不呈现，新证据唤醒）；**死亡线** `candidate_death_days=28`（末次证据超过 28 天的候选删除，pending/triggered 一视同仁，inducted 豁免）；**低价值早清**（休眠且从未达体量线的候选直接删除）。候选不是永久待裁决队列：每轮 surf 重新筛选，只读 `meme check` 查看当前窗口过门条目。**原始湖留存** `surf_retention_rounds`：0 = 不清理（开发期默认）；部署期设 7，代价是更早历史不可重审；`round_id=0` 的群聊行永不被留存清理。长期态（词条/封禁/日聚合/笔记/审计）永不清理。收割在每轮 surf 末尾自动执行；`check` 不收割。已收录词条在群聊里的野外命中（wildRecheck）自动进命中日账本。
+**部署生命周期（v0.13 起，区分开发期与部署期）**：开发期（默认）一切保留、可重建可回放；部署期的存储与注意力有界，由三个常数控制（`lifecycle` 配置）——**存活窗口** `surf_survive_rounds=7`（末次证据超过 7 轮的候选休眠：不评估、不呈现，新证据唤醒）；**死亡线** `candidate_death_days=28`（末次证据超过 28 天的候选删除，pending/triggered 一视同仁，inducted 豁免）；**低价值早清**（休眠且从未达体量线的候选直接删除）。候选不是永久待裁决队列：每轮 surf 重新筛选，只读 `meme check` 查看当前窗口过门条目。**原始湖留存** `surf_retention_rounds`：0 = 不清理（开发期默认）；部署期设 7，代价是更早历史不可重审；`round_id=0` 的群聊行永不被留存清理。长期态（词条/封禁/日聚合/笔记/审计）永不清理。收割在每轮 surf 末尾自动执行；`check` 不收割。**存储滚动边界**（`src/maintenance.ts`，每轮 surf 完成后默认触发，`surf` 输出的 `storage` 字段上报）：`round_bumps` 台账只留当前轮（仅服务半轮回滚）；`phrase_daily`/`skel_daily` 早于 `daily_retention_days`（默认 120）的日行删除，终身累计 ≤2 次、末次出现早于 `daily_singleton_days`（默认 7，0=关闭）且不是候选词头的长尾短语整词剔除（计数折入汇总行，keyness 背景总量不变）；新建库启用 `auto_vacuum=INCREMENTAL` 并每轮回收空闲页，旧库空闲页留作后续写入复用（一次性 `VACUUM` 可立即缩小文件）。已收录词条在群聊里的野外命中（wildRecheck）自动进命中日账本。
 
 ## 行为要点
 

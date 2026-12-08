@@ -92,14 +92,16 @@ export function checkConstraints(
 export interface LexHit { start: number; end: number; term: string }
 
 /** 返回第一个通过约束的命中。terms 按长度降序（长词优先）。 */
-export function findTerms(text: string, terms: string[], cons: Constraints): LexHit | null {
-  const spans = cons.forbid_inner ? tokenSpans(text) : undefined
+export function findTerms(
+  text: string, terms: string[], cons: Constraints, spans?: Array<[number, number]>,
+): LexHit | null {
+  const useSpans = cons.forbid_inner ? (spans ?? tokenSpans(text)) : undefined
   for (const term of [...terms].sort((a, b) => b.length - a.length)) {
     if (!term) continue
     let start = text.indexOf(term)
     while (start !== -1) {
       const end = start + term.length
-      if (checkConstraints(text, start, end, cons, spans, term)) {
+      if (checkConstraints(text, start, end, cons, useSpans, term)) {
         return { start, end, term }
       }
       start = text.indexOf(term, start + 1)

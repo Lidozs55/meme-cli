@@ -51,7 +51,9 @@ export const MANUAL = `# meme —— 梗百科（CLI）
 - 确认是噪音 → meme ban <精确词头...>；误封 → meme allow <精确词头...>
 
 反复可用的规律：
-- lookup 的 tier 置信分层：①词表 0.95 ②骨架 0.90 ③交互 0.80 ④向量 ≤0.70（向量命中建议 show 核对）
+- lookup 的 tier 置信分层：①字面 0.95（骨架 0.90）②连续语音 0.72–0.90（门槛随长度与 α 变）③交互 0.80 ④向量 ≤0.70（向量命中建议 show 核对）
+- 语音层默认全库开启（同音/近音/局部首字母缩写）：单字梗不扩散；lookup --phonetic 0 全局关闭，surf --phonetic 0 本轮关闭；词条级 matcher.phonetic_strength / phonetic / exclude_surface 见 entry schema
+- 跨语种空耳只做发现提示：surf 候选行「音译？」（related: transliteration）与 add/iterate 回执的「音译候选」（transliteration_suggestions），只提示不自动写 aliases；借词/普通英文词请走显式 lex 别名
 - 交互梗必须 --ctx 给会话上文行（按时间序）；没有上文 tier 3 永不触发
 - observing 词条可安全用于理解；表达使用前看卡片的 taboo/aggression——理解错梗无害，表达用错才是事故
 - matcher 宁窄勿宽：误报（把普通句认成梗）比漏报更糟。单字梗 constraints.forbid_inner 必须 true

@@ -46,7 +46,7 @@ describe('backtest 闸门', () => {
   it('交互梗 tier 3 计入命中（对话式例句拆 ctx）', () => {
     const m = makeMeme({
       id: 'm_0120', name: '对答',
-      matcher: matcher([pattern({ kind: 'interaction', trigger_terms: ['你说啥'], response_terms: ['对'] })]),
+      matcher: matcher([pattern({ kind: 'interaction', trigger: { lex: ['你说啥'] }, response: { lex: ['对'] } })]),
     })
     const res = runBacktest(env.db, m, new CompiledMatcher(m), [], {
       holdout_texts: ['对'], holdout_ctx: [['你说啥', '对']], min_hit: 0.7, max_fp: 0.02, negatives: 50,
@@ -58,7 +58,7 @@ describe('backtest 闸门', () => {
   it('显式留出过滤空文本时同步过滤 ctx', () => {
     const m = makeMeme({
       id: 'm_0121', name: '对答', class: 'interaction',
-      matcher: matcher([pattern({ kind: 'interaction', trigger_terms: ['你说啥'], response_terms: ['对'] })]),
+      matcher: matcher([pattern({ kind: 'interaction', trigger: { lex: ['你说啥'] }, response: { lex: ['对'] } })]),
     })
     const res = runBacktest(env.db, m, new CompiledMatcher(m), [], {
       holdout_texts: ['', '对'], holdout_ctx: [['错误上下文', ''], ['你说啥', '对']], negatives: 10,
@@ -70,7 +70,7 @@ describe('backtest 闸门', () => {
   it('交互梗无有效触发上下文的样本不进留出分母', () => {
     const m = makeMeme({
       id: 'm_0122', name: '对答', class: 'interaction',
-      matcher: matcher([pattern({ kind: 'interaction', trigger_terms: ['你说啥'], response_terms: ['对'] })]),
+      matcher: matcher([pattern({ kind: 'interaction', trigger: { lex: ['你说啥'] }, response: { lex: ['对'] } })]),
     })
     const res = runBacktest(env.db, m, new CompiledMatcher(m), [], {
       holdout_texts: ['孤立回应', '上句：你说啥 本句：对'], negatives: 10,

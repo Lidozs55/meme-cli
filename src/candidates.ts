@@ -22,6 +22,7 @@ function fromRow(row: Row): Candidate {
     last_round: row.last_round,
     evidence_usages: JSON.parse(row.evidence_usages || '[]'),
     related: JSON.parse(row.related || '[]'),
+    phonetic_key: row.phonetic_key ?? null,
     provenance: row.provenance,
     created_at: row.created_at,
     updated_at: row.updated_at,
@@ -101,11 +102,11 @@ export function upsertFromSignal(
 export function save(db: DatabaseSync, cand: Candidate): void {
   db.prepare(
     'UPDATE candidates SET kind_guess=?, state=?, z_score=?, distinct_videos=?, distinct_ups=?,'
-    + 'first_seen=?, last_seen=?, surfs_seen=?, last_round=?, evidence_usages=?, related=?, updated_at=? WHERE cid=?',
+    + 'first_seen=?, last_seen=?, surfs_seen=?, last_round=?, evidence_usages=?, related=?, phonetic_key=?, updated_at=? WHERE cid=?',
   ).run(
     cand.kind_guess, cand.state, cand.z_score, cand.distinct_videos, cand.distinct_ups,
     cand.first_seen, cand.last_seen, cand.surfs_seen, cand.last_round,
-    JSON.stringify(cand.evidence_usages), JSON.stringify(cand.related), cand.updated_at, cand.cid,
+    JSON.stringify(cand.evidence_usages), JSON.stringify(cand.related), cand.phonetic_key, cand.updated_at, cand.cid,
   )
 }
 

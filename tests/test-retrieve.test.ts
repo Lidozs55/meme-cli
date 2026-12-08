@@ -49,11 +49,12 @@ describe('matcher 校验', () => {
     expect(() => validateAndCompile(mk(['<ent>', '<ent>']))).toThrow(MatcherError)
     expect(() => validateAndCompile(mk(['']))).toThrow(MatcherError)
     expect(() => validateAndCompile(matcher([pattern({
-      kind: 'interaction', trigger_tokens: [''], response_terms: ['对'],
+      kind: 'interaction', trigger: { lex: [''] }, response: { lex: ['对'] },
     })]))).toThrow(MatcherError)
     // 合法模式不受影响
     const spec = validateAndCompile(matcher([pattern({ kind: 'skeleton', tokens: ['一眼', '<ent>'] })]))
-    expect(spec.patterns[0].tokens).toEqual(['一眼', '<ent>'])
+    const skel = spec.patterns[0]
+    expect(skel.kind === 'skeleton' && skel.tokens).toEqual(['一眼', '<ent>'])
   })
 })
 
@@ -98,7 +99,7 @@ describe('交互梗 lookup 上下文', () => {
   it('待查文本作为会话末行参与匹配', async () => {
     saveMeme(env.db, makeMeme({
       id: 'm_0121', name: '对答',
-      matcher: matcher([pattern({ kind: 'interaction', trigger_terms: ['你说啥'], response_terms: ['对'] })]),
+      matcher: matcher([pattern({ kind: 'interaction', trigger: { lex: ['你说啥'] }, response: { lex: ['对'] } })]),
     }))
     // 契约同工具层：lines = [...ctx, text]（末行是待查文本）
     const hits = await lookup(env.db, '对', ['你说啥', '对'], 0.6, noEmbed())

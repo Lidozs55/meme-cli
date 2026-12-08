@@ -318,7 +318,7 @@ describe('收录收口、别名匹配与回测隔离', () => {
 
     const interaction = {
       ...entry('交互词', ['交互别名'], {
-        patterns: [{ kind: 'interaction', trigger_terms: ['触发'], response_terms: ['回应'] }], constraints: {},
+        patterns: [{ kind: 'interaction', trigger: { lex: ['触发'] }, response: { lex: ['回应'] } }], constraints: {},
       }), class: 'interaction' as const,
     }
     await expect(runAddEntry(env.db, env.cfg, interaction, { match_aliases: true } as never))

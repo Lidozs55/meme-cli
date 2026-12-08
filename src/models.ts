@@ -49,7 +49,7 @@ export type UsageSample = z.infer<typeof UsageSampleSchema>
 
 export const RelatedRefSchema = z.object({
   id: z.string(),
-  type: z.enum(['same_form', 'derived', 'related']),
+  type: z.enum(['same_form', 'derived', 'related', 'homophone', 'transliteration']),
   score: z.number(),
 })
 export type RelatedRef = z.infer<typeof RelatedRefSchema>
@@ -71,22 +71,74 @@ export const ConstraintsSchema = z.object({
 })
 export type Constraints = z.infer<typeof ConstraintsSchema>
 
-export const PatternSpecSchema = z.object({
-  kind: z.enum(['lex', 'skeleton', 'interaction']),
-  terms: z.array(z.string()).default([]),
-  tokens: z.array(z.string()).default([]),
-  trigger_terms: z.array(z.string()).default([]),
-  trigger_tokens: z.array(z.string()).default([]),
-  response_terms: z.array(z.string()).default([]),
-  response_tokens: z.array(z.string()).default([]),
+/** 交互位单侧：词表（lex）或骨架（skel）；两者并存时以 skel 优先（沿旧 matchTokensTerms 语义）。 */
+export type InteractionSide = { lex?: string[]; skel?: string[] }
+
+export const InteractionSideSchema = z.object({
+  lex: z.array(z.string()).optional(),
+  skel: z.array(z.string()).optional(),
 })
+
+export const PatternSpecSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('lex'), terms: z.array(z.string()).default([]) }),
+  z.object({ kind: z.literal('skeleton'), tokens: z.array(z.string()).default([]) }),
+  z.object({
+    kind: z.literal('interaction'),
+    trigger: InteractionSideSchema,
+    response: InteractionSideSchema,
+  }),
+])
 export type PatternSpec = z.infer<typeof PatternSpecSchema>
 
 export const MatcherSpecSchema = z.object({
   patterns: z.array(PatternSpecSchema).default([]),
   constraints: ConstraintsSchema.default({}),
+  /** 片段 → 逐字拼音覆写（数字声调 "mao2" 或注音符号 "māo"；长度须等于片段汉字数）。 */
+  phonetic: z.record(z.array(z.string())).optional(),
+  /** 编译期预解析的逐字读音（add/edit 时填充，读路径跳过 pinyin-pro 冷启动）。 */
+  compiled_readings: z.record(z.array(z.string())).optional(),
+  /** 词条级 α，覆盖全局默认（0-1）；CLI --phonetic 优先于它。 */
+  phonetic_strength: z.number().min(0).max(1).optional(),
+  /** 仅否决 Tier 2 语音命中的正字表（不影响字面命中）。 */
+  exclude_surface: z.array(z.string()).default([]),
 })
 export type MatcherSpec = z.infer<typeof MatcherSpecSchema>
+
+/**
+ * 旧扁平 matcher 读兼容：interaction 的 trigger_terms/trigger_tokens/response_*
+ * 迁移为 trigger/response 两翼；lex/skeleton 只保留各自字段（zod 会剥掉旧字段）。
+ */
+export function normalizeMatcherSpec(raw: unknown): unknown {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw
+  const spec = raw as Record<string, unknown>
+  const pats = spec.patterns
+  if (!Array.isArray(pats)) return raw
+  const side = (pat: Record<string, unknown>, lexKey: string, skelKey: string): InteractionSide => ({
+    lex: Array.isArray(pat[lexKey]) ? (pat[lexKey] as unknown[]).filter((x): x is string => typeof x === 'string') : [],
+    skel: Array.isArray(pat[skelKey]) ? (pat[skelKey] as unknown[]).filter((x): x is string => typeof x === 'string') : [],
+  })
+  return {
+    ...spec,
+    patterns: pats.map((p) => {
+      if (!p || typeof p !== 'object') return p
+      const pat = p as Record<string, unknown>
+      if (pat.kind === 'lex') return { kind: 'lex', terms: Array.isArray(pat.terms) ? pat.terms : [] }
+      if (pat.kind === 'skeleton') return { kind: 'skeleton', tokens: Array.isArray(pat.tokens) ? pat.tokens : [] }
+      if (pat.kind !== 'interaction') return pat
+      if (pat.trigger && pat.response) return pat
+      return {
+        kind: 'interaction',
+        trigger: side(pat, 'trigger_terms', 'trigger_tokens'),
+        response: side(pat, 'response_terms', 'response_tokens'),
+      }
+    }),
+  }
+}
+
+/** 读取层解析：先做旧字段归一化，再走严格 union schema。 */
+export function parseMatcherSpec(raw: unknown): MatcherSpec {
+  return MatcherSpecSchema.parse(normalizeMatcherSpec(raw))
+}
 
 const LineageSchema = z.object({
   parent: z.string().nullable().default(null),
@@ -121,7 +173,7 @@ export const MemeSchema = z.object({
   platform: z.array(z.string()).default([]),
   state: z.enum(MEME_STATES).default('observing'),
   birth: BirthSchema.default({}),
-  matcher: MatcherSpecSchema.nullable().default(null),
+  matcher: z.preprocess(normalizeMatcherSpec, MatcherSpecSchema).nullable().default(null),
   card: CardSchema,
   examples: z.array(z.string()).default([]),
   drift: z.array(DriftEntrySchema).default([]),
@@ -149,6 +201,8 @@ export const CandidateSchema = z.object({
   last_round: z.number().int().default(0),
   evidence_usages: z.array(UsageSampleSchema).default([]),
   related: z.array(RelatedRefSchema).default([]),
+  /** 候选用统一近似拼音键（surf/入池预处理，供同音/音译复用）。 */
+  phonetic_key: z.string().nullable().default(null),
   provenance: z.string().default('bilibili'),
   created_at: z.string().default(() => nowIso()),
   updated_at: z.string().default(() => nowIso()),
@@ -163,7 +217,7 @@ export const InductionOutputSchema = z.object({
   birth_circa: z.string().nullable().default(null),
   card: CardSchema,
   examples: z.array(z.string()).default([]),
-  matcher: MatcherSpecSchema.nullable().default(null),
+  matcher: z.preprocess(normalizeMatcherSpec, MatcherSpecSchema).nullable().default(null),
   lineage_parent: z.string().nullable().default(null),
   lineage_mutation: z.string().nullable().default(null),
   notes: z.string().nullable().default(null), // 归纳者自述（进 audit 不进 card）
@@ -188,13 +242,16 @@ export const SCHEMA_DOC = `{
     "patterns": [
       {"kind": "lex", "terms": ["字面词", "别名"]},
       {"kind": "skeleton", "tokens": ["一眼", "<ent>", "鉴定为", "<ent>"]},
-      {"kind": "interaction", "trigger_terms": ["触发句特征词"], "response_terms": ["回应句特征词"],
-       "trigger_tokens": [], "response_tokens": []}
+      {"kind": "interaction", "trigger": {"lex": ["触发句特征词"], "skel": []},
+       "response": {"lex": ["回应句特征词"], "skel": []}}
     ],
     "constraints": {
       "standalone": false, "sentence_final": false, "forbid_inner": false,
       "forbid_context": ["命中span附近出现则否决，如 \\"古典\\""], "require_context": []
-    }
+    },
+    "phonetic": {"猫": ["mao2"], "豪猫": ["hao2", "mao2"]},
+    "phonetic_strength": 0.5,
+    "exclude_surface": ["只否决语音命中的正字，如 \\"好猫\\""]
   },
   "lineage_parent": "父词条 id（derived 时）否则 null",
   "lineage_mutation": "相对父梗的变异点（derived 时）否则 null",
@@ -209,6 +266,10 @@ matcher 规则：
   例句可写成"上句：X 本句：Y"格式，backtest 会自动拆出会话上下文。
 - event 类 → lex 名词短语即可，重心放 card（什么场合提它才对味）。
 - patterns 可组合多条；constraints 全局作用于该词条。
+- 语音层默认全库开启（Tier 2：同音/近音/局部首字母缩写）；matcher.phonetic 按片段覆写
+  多音字目标读音（数字声调 "mao2" 或注音符号 "māo"，长度须等于片段汉字数），
+  phonetic_strength 覆盖该词条的 α（0-1，0=关闭），exclude_surface 只否决语音命中
+  （常见误报正字），不影响字面命中。单字梗（固定汉字数 ≤1）不参与语音扩散。
 
 constraints.forbid_context 精确语义（黑盒探测校准，照此设计）：
 - 检查窗口 = 命中 span 两侧各 12 字（不含 span 内部）；

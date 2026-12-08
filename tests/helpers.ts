@@ -91,14 +91,13 @@ export const constraints = (o: Partial<Constraints> = {}): Constraints => ({
   forbid_context: [], require_context: [], context_window: 12, ...o,
 })
 
-/** PatternSpec 字段全量填充（zod 输出类型要求六数组齐全）。 */
-export const pattern = (p: Partial<PatternSpec> & { kind: PatternSpec['kind'] }): PatternSpec => ({
-  terms: [], tokens: [], trigger_terms: [], trigger_tokens: [], response_terms: [], response_tokens: [],
-  ...p,
-})
+/** PatternSpec 已经是 discriminated union：按 kind 给对应字段即可。 */
+export const pattern = (p: PatternSpec): PatternSpec => p
 
-export const matcher = (patterns: PatternSpec[], cons?: Constraints): MatcherSpec => ({
-  patterns, constraints: cons ?? constraints(),
+export const matcher = (
+  patterns: PatternSpec[], cons?: Constraints, extra: Partial<MatcherSpec> = {},
+): MatcherSpec => ({
+  patterns, constraints: cons ?? constraints(), exclude_surface: [], ...extra,
 })
 
 export function makeMeme(overrides: Partial<Meme> & { matcher?: MatcherSpec | null }): Meme {

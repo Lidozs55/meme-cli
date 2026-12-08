@@ -74,6 +74,11 @@ export interface LifecycleConfig {
   /** 原始湖轮次留存（轮）：0 = 不清理（开发期默认，保护可重审历史）；部署期设 7，
    * 每轮删除该轮数之前的评论/视频/评论图片。代价：更早历史不可重审。 */
   surf_retention_rounds: number
+  /** 日聚合（phrase_daily/skel_daily）硬保留天数：更早的日行删除。默认 120 = keyness 基线窗（8–97 天）+ 余量。 */
+  daily_retention_days: number
+  /** 长尾单例保留天数：终身累计 ≤2 次、末次出现早于该天数、且不是任何候选词头的短语整词剔除
+   * （计数折入汇总行，keyness 背景总量不变）。默认 7 = keyness 近窗；0 = 不剔除。 */
+  daily_singleton_days: number
   promote_rounds: number
   fade_window_days: number
   fade_drop: number
@@ -103,6 +108,8 @@ export interface Config {
   retrieval?: Partial<RetrievalConfig>
   lifecycle?: Partial<LifecycleConfig>
   detect?: { generic_extra?: string[] }
+  /** 语音匹配全局强度 α（0-1，默认 0.5；0 = 全局关闭）。词条级 phonetic_strength 与 CLI --phonetic 优先级更高。 */
+  phonetic_strength?: number
   qq?: Partial<QQConfig>
 }
 
@@ -164,6 +171,8 @@ const DEFAULT_LIFECYCLE: LifecycleConfig = {
   surf_survive_rounds: 7,
   candidate_death_days: 28,
   surf_retention_rounds: 0,
+  daily_retention_days: 120,
+  daily_singleton_days: 7,
   promote_rounds: 2,
   fade_window_days: 90,
   fade_drop: 0.5,
@@ -187,12 +196,15 @@ export interface ResolvedConfig {
   retrieval: RetrievalConfig
   lifecycle: LifecycleConfig
   genericExtra: string[]
+  phoneticStrength: number
   qq: QQConfig
 }
 
 export function defaultDbPath(): string {
   return join(homedir(), '.meme', 'memes.db')
 }
+
+export const DEFAULT_PHONETIC_STRENGTH = 0.5
 
 export function resolveConfig(raw: Config = {}): ResolvedConfig {
   const envDb = process.env[ENV_DB]
@@ -204,8 +216,22 @@ export function resolveConfig(raw: Config = {}): ResolvedConfig {
     retrieval: { ...DEFAULT_RETRIEVAL, ...raw.retrieval },
     lifecycle: { ...DEFAULT_LIFECYCLE, ...raw.lifecycle },
     genericExtra: raw.detect?.generic_extra ?? [],
+    phoneticStrength: phoneticStrengthOf(raw.phonetic_strength),
     qq: { ...DEFAULT_QQ, ...raw.qq },
   }
+}
+
+/** 语音强度校验：越界是配置错误（静默夹到边界会掩盖用户意图）。 */
+function phoneticStrengthOf(v: number | undefined): number {
+  if (v === undefined || v === null) return DEFAULT_PHONETIC_STRENGTH
+  if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 1) {
+    throw new MemeError(
+      'MEME_CONFIG_INVALID',
+      `phonetic_strength 必须是 0-1 的数字，得到 ${String(v)}`,
+      '改回 0-1 的数值（0 = 关闭语音匹配）；字段说明见 README。',
+    )
+  }
+  return v
 }
 
 export function configFile(): string {
@@ -242,6 +268,7 @@ export function configTemplate(): string {
     retrieval: { ...DEFAULT_RETRIEVAL },
     lifecycle: { ...DEFAULT_LIFECYCLE },
     detect: { generic_extra: [] },
+    phonetic_strength: DEFAULT_PHONETIC_STRENGTH,
     qq: { ...DEFAULT_QQ },
   }, null, 2) + '\n'
 }

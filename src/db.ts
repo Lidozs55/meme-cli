@@ -128,6 +128,7 @@ CREATE TABLE IF NOT EXISTS candidates (
   reject_reason TEXT,
   evidence_usages TEXT NOT NULL DEFAULT '[]',
   related     TEXT NOT NULL DEFAULT '[]',
+  phonetic_key TEXT,
   provenance  TEXT NOT NULL DEFAULT 'bilibili',
   created_at  TEXT NOT NULL,
   updated_at  TEXT NOT NULL
@@ -202,6 +203,8 @@ export function connect(dbPath: string): DatabaseSync {
   const fresh = !exists(dbPath)
   if (fresh) mkdirSync(dirname(dbPath), { recursive: true })
   const db = new DatabaseSync(dbPath)
+  // auto_vacuum 必须在库文件首次落盘（journal_mode=WAL 会写文件头）之前设置，否则不生效
+  if (fresh) db.exec('PRAGMA auto_vacuum=INCREMENTAL')
   db.exec('PRAGMA journal_mode=WAL')
   // bot 进程（群聊采集）与 surf CLI 进程并发写同一文件：写锁冲突时等待而非报错
   db.exec('PRAGMA busy_timeout=5000')
@@ -237,6 +240,10 @@ function migrate(db: DatabaseSync, ver: number): void {
       + 'round_id INTEGER NOT NULL, bucket TEXT NOT NULL, key TEXT NOT NULL,'
       + 'cnt INTEGER NOT NULL DEFAULT 0, videos INTEGER NOT NULL DEFAULT 0,'
       + 'PRIMARY KEY (round_id, bucket, key))')
+  }
+  if (ver < 3) {
+    const cands = cols('candidates')
+    if (!cands.has('phonetic_key')) db.exec('ALTER TABLE candidates ADD COLUMN phonetic_key TEXT')
   }
   db.exec(`PRAGMA user_version=${SCHEMA_VERSION}`)
 }
