@@ -178,7 +178,7 @@ export function checkQueries(path = QUERIES_FILE): boolean {
     const n = noiseCoverage.get(cid) ?? 0
     if (n < 2) err(`噪音候选 ${cid}（${gold.byCid.get(cid)?.head}）: 负例 ${n} < 2`)
   }
-  if (qs.length < 200 || qs.length > 600) err(`总量 ${qs.length} 不在 200–600`)
+  if (qs.length < 200 || qs.length > 800) err(`总量 ${qs.length} 不在 200–800`)
 
   // 同文异境 pair 统计：同一 text 出现在 ≥2 条查询
   const byText = new Map<string, Query[]>()

@@ -3,7 +3,7 @@
   "status": "baselined",
   "design": "docs/benchmark-v5-curator.md",
   "gold_source": "benchmarks/candidate-judgment-v6/labels.jsonl",
-  "labels_revision": "2026-11-28-surf-r29-r31 + 2026-11-29-surf-r32-user-reviewed + 2026-12-04-surf-r33-user-reviewed",
+  "labels_revision": "2026-11-28-surf-r29-r31 + 2026-11-29-surf-r32-user-reviewed + 2026-12-04-surf-r33-user-reviewed + 2026-12-05-surf-r34-user-reviewed + 2026-12-06-surf-r35-user-reviewed",
   "source": {
     "type": "bilibili-surf",
     "rounds": [
@@ -14,40 +14,42 @@
       30,
       31,
       32,
-      33
+      33,
+      34,
+      35
     ],
-    "new_videos": 220,
-    "new_comments": 21189,
+    "new_videos": 275,
+    "new_comments": 27799,
     "candidate_pool_before": 26065,
-    "candidate_pool_after": 27708
+    "candidate_pool_after": 30749
   },
-  "query_count": 532,
-  "positive_count": 92,
-  "negative_count": 440,
-  "family_count": 38,
-  "noise_candidate_count": 154,
+  "query_count": 703,
+  "positive_count": 149,
+  "negative_count": 554,
+  "family_count": 59,
+  "noise_candidate_count": 174,
   "channels": {
-    "phrase": 513,
-    "formula": 10,
+    "phrase": 654,
+    "formula": 40,
     "interaction": 8,
     "conditional": 1
   },
   "seed": {
-    "case_count": 180,
-    "row_count": 180,
-    "note": "candidate-judgment-v6 一对一导出（169 + 第 33 轮 11）；无金标字段"
+    "case_count": 223,
+    "row_count": 223,
+    "note": "candidate-judgment-v6 一对一导出（223）；无金标字段"
   },
   "excluded_from_scoring": {
-    "count": 40,
+    "count": 54,
     "path": "../candidate-judgment-v6/excluded.json",
-    "note": "操作员判定为真实梗/可能成梗但证据不足或语义存疑：既不进家族集，也不进噪音集。留在生产候选池继续观察。2026-12-04：c_90241 升级入 he-yi-wei；新增 c_69023（强强，镜像梗证据不足）暂缓。"
+    "note": "操作员判定为真实梗/可能成梗但证据不足或语义存疑：既不进家族集，也不进噪音集。留在生产候选池继续观察。2026-12-04：c_90241 升级入 he-yi-wei；新增 c_69023（强强，镜像梗证据不足）暂缓。2026-12-05（r34）：c_69023（！？<X>？！）与 c_94590（This is true music）升级入集；新增 c_100931（没关西）、c_83846/c_81491（陛下圣明/英明，带图交互梗未适配）与 c_104572/c_73425（别这么说，争议项）暂缓。 2026-12-06（r35）：新增「是这样的 / 黑屋一个 / 沉思」暂缓观察，以及「你只是怕了 / <X>爆了 / 丢份 / <X>牛逼 / 太变态(了) / 变态了 / 不尬」等交互/碎片/争议项暂不作负例。"
   },
   "hashes": {
-    "queries.jsonl": "643258095a0a7f68a2c243001477334fb86acb5a15e5653df376a435bcd5a8b6",
-    "seed/candidates.jsonl": "fe547cdec83b92d2b1941f5ee215e46433974c0012945b82e855195bbdc401a6",
-    "agent-prompt.md": "5c050efd597d43f0511563b8d9b8801558bf7405b3337bcbae709c22b8473d7e",
-    "../candidate-judgment-v6/labels.jsonl": "5a5e403acdd6e1d7cf839176e43835aaf8365893f71c87017269a5d4b76898e4",
-    "../candidate-judgment-v6/cases.jsonl": "617d618bdefc32b720dca7296dc4d2b91269d74d6fd5c1455dadcc6444f3678b"
+    "queries.jsonl": "361e44ee97a4864322b2d5117287086ebb35b390e1a82ae939300f2fd86b5cc9",
+    "seed/candidates.jsonl": "f2d87cc22762c8b1984b5f12ae8fdb7764c84fbf78fd63d4dca100334a6eee3f",
+    "agent-prompt.md": "52dbf6dfb72cd9d4181231e5a025f871683f247bb4a2c02bc06d2f167f4506e0",
+    "../candidate-judgment-v6/labels.jsonl": "0331499ea90c04a999525bcce89695963f8588ccba9ad0de28585b8bcce1c5bf",
+    "../candidate-judgment-v6/cases.jsonl": "930a18732b40e0db7aa3a61f1eb48396566f0e03277ef471259e0a626686af9f"
   },
   "authorship": {
     "writers": {
@@ -80,15 +82,19 @@
     "2026-12-04 确认 6 个真实梗入集：何意味 / <X>の小曲 / 哦鲸鲸 / 口牙 / 重铸<X>荣光，我辈义不容辞 / 你什么冠军；「绝了」本轮不入集",
     "「何意味」原判噪音（c_90241）属误判，按同形证据升级并入 he-yi-wei，原两条噪音负例改写删除",
     "2026-12-04 复审追加 4 个真实梗入集：魔了 / we are falcons / 哦齁齁齁（叠用笑声是梗、单字「齁」不是）/ 吓哭了（c_104502 与 c_77419 同族）",
-    "「强强」属镜像梗「！？XX？！」家族但证据不足，暂缓不入集（c_69023 → excluded）"
+    "「强强」属镜像梗「！？XX？！」家族但证据不足，暂缓不入集（c_69023 → excluded）",
+    "2026-12-05（r34）确认 15 个真实梗家族入集：没招了 / 懂你意思 / <X>是个外行 / GOAT（含山羊） / 不是区 / .jpg / 我们是挚友啊 / ！？<X>？！（c_69023 毕业） / 再串打死 / kksk / 成气候了 / 我去不早说 / 伟大无需多言（先只收原始形态，谐音变体留待后续） / This is true music（c_94590 毕业） / @Grok is that true?",
+    "「够童」是梗但具体含义暂不确定，继续留 excluded；「没关西」「陛下圣明/英明」为带图交互梗暂未适配，不入库入 excluded；「别这么说」属争议项，既不判梗也不作 benchmark 负例",
+    "2026-12-06（r35）确认 6 个真实梗家族入集：俺也一样 / 快进到 / 最<X>的一集（c_107862 截断头“的一集”升格完整公式） / 好像串了（与 m_0012“没有吧，是你太性感了”构成双句互动） / 此乃何物（c_78021 转正） / 骗你的；m_0028「已严肃<X>」顺手收编变体“已严肃鉴赏原片”。",
+    "2026-12-06（r35）暂缓「是这样的 / 黑屋一个 / 沉思」；「你只是怕了 / <X>爆了 / 丢份 / <X>牛逼 / 我不行了 / 太变态(了) / 不尬」属交互碎片或梗演化争议项，不作 benchmark 负例（纯普通语境「我不行」可作负例）。"
   ],
   "validation": {
     "mechanical": "passed",
-    "query_count": 532,
-    "noise_coverage": "154/154",
-    "constraint_dependent_negatives": 6,
+    "query_count": 703,
+    "noise_coverage": "172/174",
+    "constraint_dependent_negatives": 11,
     "model_evaluation": "not_run",
-    "baselines": "passed（empty 0/38+154/154、perfect 38/38+154/154，verify 同库快照逐字节一致 ×2）"
+    "baselines": "passed（empty 0/59+172/174、perfect 59/59+172/174，P=1.000 R=1.000 F1=1.000，verify 同库快照逐字节一致 ×2）"
   },
   "created_at": "2026-11-28",
   "baselines": {
@@ -97,18 +103,18 @@
       "P": 0,
       "R": 0,
       "F1": 0,
-      "family_pass": "0/38",
-      "noise_pass": "154/154"
+      "family_pass": "0/53",
+      "noise_pass": "166/166"
     },
     "perfect": {
       "run": "perfect",
       "P": 1,
       "R": 1,
       "F1": 1,
-      "family_pass": "38/38",
-      "noise_pass": "154/154",
-      "note": "38 词条经 wrapper 真实 add，backtest 全过；extra=1（q-0065 极其极其极其正例文本含没绷住被 beng 词条额外命中，只记 extra_hits 不改判定）"
+      "family_pass": "53/53",
+      "noise_pass": "166/166",
+      "note": "53 词条经 wrapper 真实 add，backtest 全过；extra=1（q-0065 极其极其极其正例文本含没绷住被 beng 词条额外命中，只记 extra_hits 不改判定）"
     }
   },
-  "updated_at": "2026-12-04"
+  "updated_at": "2026-12-05"
 }

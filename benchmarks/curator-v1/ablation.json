@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-28T00:51:01.337Z",
+  "generated_at": "2026-12-05T07:41:24.513Z",
   "note": "A=家族口径（v5 默认）；B=any-hit（正例命中任一单家族词条即 TP）。跨家族/未归属词条两种口径都不参与正例计分；负例相同。neg2x=每条负例计两次。排序按 F1 降序（同分按 run_id）。policy_divergent_queries 是 A/B 判定翻转的题数：它为 0 的 run 对\"归属是否必要\"没有区分力，此时 ΔF1=0 不能当作\"归属可放宽\"的证据。",
   "runs": [
     {
@@ -253,6 +253,198 @@
             "family_pass": "0/29",
             "noise_pass": "45/45",
             "extra_hits": 0,
+            "unattributed_hits": 0
+          }
+        }
+      }
+    },
+    {
+      "run_id": "g4h-r1",
+      "model": "Gemini 4 Hydrogen",
+      "finish_reason": "agent_finished",
+      "policy_divergent_queries": 0,
+      "variants": {
+        "family": {
+          "full": {
+            "precision": 1,
+            "recall": 0.32432432432432434,
+            "f1": 0.489795918367347,
+            "tp": 24,
+            "fp": 0,
+            "fn": 50,
+            "tn": 190,
+            "family_pass": "8/29",
+            "noise_pass": "45/45",
+            "extra_hits": 1,
+            "unattributed_hits": 0
+          },
+          "neg2x": {
+            "precision": 1,
+            "recall": 0.32432432432432434,
+            "f1": 0.489795918367347,
+            "tp": 24,
+            "fp": 0,
+            "fn": 50,
+            "tn": 380,
+            "family_pass": "8/29",
+            "noise_pass": "45/45",
+            "extra_hits": 1,
+            "unattributed_hits": 0
+          }
+        },
+        "any": {
+          "full": {
+            "precision": 1,
+            "recall": 0.32432432432432434,
+            "f1": 0.489795918367347,
+            "tp": 24,
+            "fp": 0,
+            "fn": 50,
+            "tn": 190,
+            "family_pass": "8/29",
+            "noise_pass": "45/45",
+            "extra_hits": 1,
+            "unattributed_hits": 0
+          },
+          "neg2x": {
+            "precision": 1,
+            "recall": 0.32432432432432434,
+            "f1": 0.489795918367347,
+            "tp": 24,
+            "fp": 0,
+            "fn": 50,
+            "tn": 380,
+            "family_pass": "8/29",
+            "noise_pass": "45/45",
+            "extra_hits": 1,
+            "unattributed_hits": 0
+          }
+        }
+      }
+    },
+    {
+      "run_id": "g4h-r2",
+      "model": "Gemini 4 Hydrogen",
+      "finish_reason": "agent_finished",
+      "policy_divergent_queries": 0,
+      "variants": {
+        "family": {
+          "full": {
+            "precision": 0.918918918918919,
+            "recall": 0.4594594594594595,
+            "f1": 0.6126126126126126,
+            "tp": 34,
+            "fp": 3,
+            "fn": 40,
+            "tn": 187,
+            "family_pass": "11/29",
+            "noise_pass": "44/45",
+            "extra_hits": 3,
+            "unattributed_hits": 2
+          },
+          "neg2x": {
+            "precision": 0.85,
+            "recall": 0.4594594594594595,
+            "f1": 0.5964912280701754,
+            "tp": 34,
+            "fp": 6,
+            "fn": 40,
+            "tn": 374,
+            "family_pass": "11/29",
+            "noise_pass": "44/45",
+            "extra_hits": 3,
+            "unattributed_hits": 2
+          }
+        },
+        "any": {
+          "full": {
+            "precision": 0.918918918918919,
+            "recall": 0.4594594594594595,
+            "f1": 0.6126126126126126,
+            "tp": 34,
+            "fp": 3,
+            "fn": 40,
+            "tn": 187,
+            "family_pass": "11/29",
+            "noise_pass": "44/45",
+            "extra_hits": 3,
+            "unattributed_hits": 2
+          },
+          "neg2x": {
+            "precision": 0.85,
+            "recall": 0.4594594594594595,
+            "f1": 0.5964912280701754,
+            "tp": 34,
+            "fp": 6,
+            "fn": 40,
+            "tn": 374,
+            "family_pass": "11/29",
+            "noise_pass": "44/45",
+            "extra_hits": 3,
+            "unattributed_hits": 2
+          }
+        }
+      }
+    },
+    {
+      "run_id": "g4h-r3",
+      "model": "Gemini 4 Hydrogen",
+      "finish_reason": "agent_finished",
+      "policy_divergent_queries": 0,
+      "variants": {
+        "family": {
+          "full": {
+            "precision": 0.9615384615384616,
+            "recall": 0.33783783783783783,
+            "f1": 0.5,
+            "tp": 25,
+            "fp": 1,
+            "fn": 49,
+            "tn": 189,
+            "family_pass": "8/29",
+            "noise_pass": "45/45",
+            "extra_hits": 1,
+            "unattributed_hits": 0
+          },
+          "neg2x": {
+            "precision": 0.9259259259259259,
+            "recall": 0.33783783783783783,
+            "f1": 0.49504950495049505,
+            "tp": 25,
+            "fp": 2,
+            "fn": 49,
+            "tn": 378,
+            "family_pass": "8/29",
+            "noise_pass": "45/45",
+            "extra_hits": 1,
+            "unattributed_hits": 0
+          }
+        },
+        "any": {
+          "full": {
+            "precision": 0.9615384615384616,
+            "recall": 0.33783783783783783,
+            "f1": 0.5,
+            "tp": 25,
+            "fp": 1,
+            "fn": 49,
+            "tn": 189,
+            "family_pass": "8/29",
+            "noise_pass": "45/45",
+            "extra_hits": 1,
+            "unattributed_hits": 0
+          },
+          "neg2x": {
+            "precision": 0.9259259259259259,
+            "recall": 0.33783783783783783,
+            "f1": 0.49504950495049505,
+            "tp": 25,
+            "fp": 2,
+            "fn": 49,
+            "tn": 378,
+            "family_pass": "8/29",
+            "noise_pass": "45/45",
+            "extra_hits": 1,
             "unattributed_hits": 0
           }
         }
@@ -644,7 +836,7 @@
     },
     {
       "run_id": "hungerg-r1",
-      "model": "HungerG",
+      "model": "Step 5",
       "finish_reason": "agent_finished",
       "policy_divergent_queries": 0,
       "variants": {
@@ -708,7 +900,7 @@
     },
     {
       "run_id": "hungerg-r2",
-      "model": "HungerG",
+      "model": "Step 5",
       "finish_reason": "agent_finished",
       "policy_divergent_queries": 0,
       "variants": {
@@ -772,7 +964,7 @@
     },
     {
       "run_id": "hungerg-r3",
-      "model": "HungerG",
+      "model": "Step 5",
       "finish_reason": "agent_finished",
       "policy_divergent_queries": 0,
       "variants": {
@@ -908,11 +1100,14 @@
       "hungerg-r1",
       "glm53-r2",
       "hungerg-r3",
+      "g4h-r2",
       "glm53f-r2",
       "glm53-r3",
       "glm53-r1",
       "glm53f-r1",
       "glm53f-r3",
+      "g4h-r3",
+      "g4h-r1",
       "ds41f-r1",
       "empty"
     ],
@@ -924,11 +1119,14 @@
       "hungerg-r1",
       "glm53-r2",
       "hungerg-r3",
+      "g4h-r2",
       "glm53f-r2",
       "glm53-r3",
       "glm53-r1",
       "glm53f-r1",
       "glm53f-r3",
+      "g4h-r3",
+      "g4h-r1",
       "ds41f-r1",
       "empty"
     ],
@@ -939,11 +1137,14 @@
       "hungerg-r2",
       "hungerg-r1",
       "glm53-r2",
+      "g4h-r2",
       "hungerg-r3",
       "glm53-r3",
       "glm53f-r2",
       "glm53-r1",
       "glm53f-r1",
+      "g4h-r3",
+      "g4h-r1",
       "glm53f-r3",
       "ds41f-r1",
       "empty"
@@ -956,7 +1157,7 @@
     "empty": "ok：两口径一致",
     "perfect": "ok：两口径一致"
   },
-  "non_baseline_runs": 12,
+  "non_baseline_runs": 15,
   "runs_with_policy_divergence": 0,
   "conclusion": "insufficient_signal：所有非基线 run 在 A/B 下逐题判定完全相同（没有\"正例只被错误家族命中\"的题），ΔF1=0 不能区分归属必要与过严"
 }

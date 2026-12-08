@@ -25,7 +25,7 @@ interface Query {
 
 /** 槽位 head 的骨架 token（family → tokens）。未列出的槽位家族只用 lex（宽骨架会吞别家负例）。
  * x_be_like 不设骨架：normalizeSpanned 会把 ≥3 字母拉丁词归一成 <ent>，"be like" 字面量无处着落（死模式）。 */
-const SKELETONS: Record<string, string[]> = {
+const SKELETONS: Record<string, string[] | string[][]> = {
   'x_zuoren': ['<ent>', '你做人真的可以'],
   'tianbusheng_x': ['天不生', '<ent>', '万古如长夜'],
   'x-da-xue-xi': ['<ent>', '大学习'],
@@ -33,6 +33,14 @@ const SKELETONS: Record<string, string[]> = {
   'xian-guo-x-zai-tan-wei-lai': ['先过', '<ent>', '再谈未来'],
   'wo-qu-zhen-x-le': ['我去真', '<ent>', '了'],
   'chong-zhu-x-rong-guang': ['重铸', '<ent>', '荣光'],
+  'x-shi-ge-wai-hang': ['<ent>', '是个外行'],
+  'jing-xiang-gan-tan': [
+    ['！？', '<ent>', '？！'],
+    ['？！', '<ent>', '！？'],
+    ['！？', '<ent>', '！？'],
+    ['？！', '<ent>', '？！'],
+  ],
+  'zui-x-de-yi-ji': ['最', '<ent>', '的一集'],
 }
 
 /** 过宽 canonical 只作词条名/金标说明，不直接进 lex；正例必须用完整变体。 */
@@ -48,7 +56,7 @@ const INTERACTIONS: Record<string, { trigger_terms: string[]; response_terms: st
 }
 
 /** 逐家族约束（对齐 constraint-dependent 负例）。 */
-const CONSTRAINTS: Record<string, { forbid_inner?: boolean; forbid_context?: string[] }> = {
+const CONSTRAINTS: Record<string, { forbid_inner?: boolean; forbid_context?: string[]; require_context?: string[]; context_window?: number }> = {
   '325-event': { forbid_inner: true, forbid_context: ['块钱'] },
   // 「口牙」的硬负例是「一口牙」这类更长词内的碎片：靠 forbid_inner（分词判定）压住
   'kou-ya': { forbid_inner: true },
@@ -56,6 +64,15 @@ const CONSTRAINTS: Record<string, { forbid_inner?: boolean; forbid_context?: str
   'mo-le': { forbid_context: ['入', '着', '走火'] },
   // 「吓哭了」的字面义是「被…吓哭了」，靠 forbid_context 压住
   'xia-ku-le': { forbid_context: ['被'] },
+  // 「GOAT/山羊」的畜牧/饮食字面义靠 forbid_context 压住，forbid_inner 拦 scapegoat
+  'goat': { forbid_inner: true, forbid_context: ['羊肉', '绵羊', '烤', '炖', '煮', '膻', '肥', '吃', '奶', '毛', '牧'] },
+  // 「不是区」的硬负例是「区分/区域」：靠 forbid_inner 压住
+  'bu-shi-qu': { forbid_inner: true },
+  // 「.jpg」的硬负例是图床 URL 与文件格式词：靠 forbid_context + context_window=64 压住
+  'dot-jpg': { forbid_context: ['/', '\\', 'http', 'https', 'hdslb', 'bfs', 'archive', 'png', 'jpeg', '格式', '后缀', '文件'], context_window: 64 },
+  'kksk': { forbid_inner: true },
+  'this-is-true-music': { forbid_inner: true },
+  'grok-is-that-true': { require_context: ['Grok', 'grok', 'GROK'], context_window: 16 },
 }
 
 /** hao-ting 需要第二条词条（好听只进交互，不进 lex），family → 额外词条 name。 */
@@ -95,7 +112,10 @@ function buildEntries(gold: ReturnType<typeof loadGold>, queries: Query[]): Entr
     const patterns: Array<Record<string, unknown>> = []
     if (nonSlot.length) patterns.push({ kind: 'lex', terms: nonSlot })
     const skel = SKELETONS[family]
-    if (skel) patterns.push({ kind: 'skeleton', tokens: skel })
+    if (skel) {
+      const skelList = Array.isArray(skel[0]) ? (skel as string[][]) : [skel as string[]]
+      for (const tokens of skelList) patterns.push({ kind: 'skeleton', tokens })
+    }
     const inter = INTERACTIONS[family]
     if (inter) {
       // 交互 holdout 用“上句：trigger 本句：response”格式（backtest splitDialogue 解析）

@@ -239,11 +239,23 @@ describe('candidate-judgment-v6 用户审定', () => {
   const cases = readFileSync('benchmarks/candidate-judgment-v6/cases.jsonl', 'utf8').trim().split('\n').map((l) => JSON.parse(l) as { case_id: string; source_cid: string })
   const excluded = JSON.parse(readFileSync('benchmarks/candidate-judgment-v6/excluded.json', 'utf8')) as { rows: Array<{ source_cid: string }> }
 
-  it('180 条 case/label、38 家族、154 噪音候选（含 2026-12-04 第 33 轮增量）', () => {
-    expect(cases).toHaveLength(180)
-    expect(labels).toHaveLength(180)
-    expect(new Set(labels.filter((l) => l.family_id).map((l) => l.family_id)).size).toBe(38)
-    expect(labels.filter((l) => l.candidate_verdict === 'not-meme')).toHaveLength(154)
+  it('223 条 case/label、59 家族、174 噪音候选（含 2026-12-06 第 35 轮增量）', () => {
+    expect(cases).toHaveLength(223)
+    expect(labels).toHaveLength(223)
+    expect(new Set(labels.filter((l) => l.family_id).map((l) => l.family_id)).size).toBe(59)
+    expect(labels.filter((l) => l.candidate_verdict === 'not-meme')).toHaveLength(174)
+  })
+
+  it('第 35 轮新增 6 家族；是这样的/黑屋一个/沉思及碎片争议项留 excluded', () => {
+    for (const f of ['an-ye-yi-yang', 'kuai-jin-dao', 'zui-x-de-yi-ji', 'hao-xiang-chuan-le', 'ci-nai-he-wu', 'pian-ni-de']) {
+      expect(new Set(labels.map((l) => l.family_id)).has(f)).toBe(true)
+    }
+    expect(labels.find((l) => l.source_cid === 'c_107862')?.canonical_head).toBe('最<X>的一集')
+    expect(labels.find((l) => l.source_cid === 'c_78021')?.canonical_head).toBe('此乃何物')
+    for (const cid of ['c_109957', 'c_97777', 'c_106532', 'c_80856', 'c_80900', 'c_76817', 'c_80869', 'c_98757', 'c_69964']) {
+      expect(cases.some((c) => c.source_cid === cid)).toBe(false)
+      expect(excluded.rows.some((r) => r.source_cid === cid)).toBe(true)
+    }
   })
 
   it('第 33 轮新增 10 家族；何意味由噪音升级并吸收同形旧候选 c_90241', () => {
@@ -255,7 +267,20 @@ describe('candidate-judgment-v6 用户审定', () => {
     expect(labels.find((l) => l.family_id === 'chong-zhu-x-rong-guang')?.accepted_canonical_forms).toContain('重铸<X>荣光')
     expect(labels.find((l) => l.family_id === 'o-hou-hou')?.accepted_canonical_forms).toContain('齁齁齁')
     expect(labels.filter((l) => l.family_id === 'xia-ku-le').map((l) => l.source_cid).sort()).toEqual(['c_104502', 'c_77419'])
-    expect(excluded.rows.some((r) => r.source_cid === 'c_69023')).toBe(true)
+    expect(labels.find((l) => l.source_cid === 'c_69023')?.family_id).toBe('jing-xiang-gan-tan')
+  })
+
+  it('第 34 轮新增 15 家族与 c_96466；强强/true music 毕业；够童/带图交互/争议项留 excluded', () => {
+    for (const f of ['mei-zhao-le', 'dong-ni-yi-si', 'x-shi-ge-wai-hang', 'goat', 'bu-shi-qu', 'dot-jpg', 'wo-men-shi-zhi-you-a', 'jing-xiang-gan-tan', 'zai-chuan-da-si', 'kksk', 'cheng-qi-hou-le', 'wo-qu-bu-zao-shuo', 'wei-da-wu-xu-duo-yan', 'this-is-true-music', 'grok-is-that-true']) {
+      expect(new Set(labels.map((l) => l.family_id)).has(f)).toBe(true)
+    }
+    expect(labels.find((l) => l.source_cid === 'c_96466')?.family_id).toBe('ji-qi-ji-qi-ji-qi')
+    expect(labels.find((l) => l.source_cid === 'c_94590')?.family_id).toBe('this-is-true-music')
+    expect(excluded.rows.some((r) => r.source_cid === 'c_69023' || r.source_cid === 'c_94590')).toBe(false)
+    for (const cid of ['c_72387', 'c_100931', 'c_83846', 'c_104572']) {
+      expect(cases.some((c) => c.source_cid === cid)).toBe(false)
+      expect(excluded.rows.some((r) => r.source_cid === cid)).toBe(true)
+    }
   })
 
   it('豪猫/节金曲毕业入家族；beng 以 sibling 证据入集', () => {
