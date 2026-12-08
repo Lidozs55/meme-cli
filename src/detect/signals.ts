@@ -25,6 +25,9 @@ import * as extract from './extract.ts'
 import { burstLevel } from './burst.ts'
 import { hamming as imgHamming } from './imgphash.ts'
 import { banKey, isStopped, normalizeHead } from './evidence.ts'
+import { toneStrippedKey } from '../phonetic/pinyin.ts'
+import { phrasePhoneticKey } from '../phonetic/translit.ts'
+import { transliterationRefs } from './translit.ts'
 
 /** 语法虚词核心表（零梗义争议；泛用实词不入列——统计判别与语义标记负责）。 */
 export const GENERIC = new Set([
@@ -97,7 +100,32 @@ function bumpDaily(ctx: Ctx, table: 'phrase_daily' | 'skel_daily', key: string, 
   bumpRound(ctx.db, ctx.roundId, table, key, ctx.day, cnt, videos)
 }
 
-/** 三级关联预计算：词表→same_form；骨架→derived；向量→related。 */
+/** 同音关联（folded）：未知短语候选与既有词条的汉字去声调拼音完全一致（L_han ≥4）时
+ * 挂 homophone 提示；只做观察线索，不自动并入 aliases。同 id 已有关联则不再追加。 */
+export function homophoneRefs(
+  db: DatabaseSync, head: string, existing: Array<{ id: string }> = [], precomputedKey?: string | null,
+): import('../models.ts').RelatedRef[] {
+  const headHan = [...head].filter((ch) => /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/.test(ch)).length
+  if (headHan < 4) return []
+  const key = precomputedKey ?? toneStrippedKey(head)
+  if (!key) return []
+  const seen = new Set(existing.map((r) => r.id))
+  const out: import('../models.ts').RelatedRef[] = []
+  for (const m of allMemes(db)) {
+    if (m.state === 'tombstone' || seen.has(m.id)) continue
+    for (const t of [m.name, ...m.aliases]) {
+      if (t === head) continue
+      if (toneStrippedKey(t) === key) {
+        out.push({ id: m.id, type: 'homophone', score: 0.6 })
+        seen.add(m.id)
+        break
+      }
+    }
+  }
+  return out
+}
+
+/** 三级关联预计算：词表→same_form；骨架→derived；同音→homophone；向量→related。 */
 async function updateRelated(ctx: Ctx, cand: Candidate): Promise<void> {
   const rels: import('../models.ts').RelatedRef[] = []
   const headTokens = cand.channel === 'skeleton' ? new Set(cand.head.split(' ')) : new Set([cand.head])
@@ -122,7 +150,8 @@ async function updateRelated(ctx: Ctx, cand: Candidate): Promise<void> {
     } else {
       if (!m.matcher) continue
       for (const p of m.matcher.patterns) {
-        const lits = new Set((p.tokens || []).filter((t) => !t.startsWith('<')))
+        if (p.kind !== 'skeleton') continue
+        const lits = new Set(p.tokens.filter((t) => !t.startsWith('<')))
         if (!lits.size || !headTokens.size) continue
         const inter = [...lits].filter((t) => headTokens.has(t)).length
         const union = new Set([...lits, ...headTokens]).size
@@ -131,6 +160,18 @@ async function updateRelated(ctx: Ctx, cand: Candidate): Promise<void> {
           break
         }
       }
+    }
+  }
+  // 同音关联（folded）：未知短语候选与既有词条的汉字去声调拼音完全一致（固定汉字数 ≥4）时
+  // 挂 homophone 提示；只做观察线索，不自动并入 aliases。
+  if (cand.channel === 'phrase' || cand.channel === 'copy') {
+    cand.phonetic_key ??= toneStrippedKey(cand.head) ?? await phrasePhoneticKey(cand.head)
+    for (const r of homophoneRefs(ctx.db, cand.head, rels, cand.phonetic_key)) {
+      if (!rels.some((x) => x.id === r.id)) rels.push(r)
+    }
+    // 跨语种空耳（词典/拼读 → 拼音音节近似）：只挂提示，不并入 aliases。
+    for (const r of await transliterationRefs(ctx.db, cand.head, rels)) {
+      if (!rels.some((x) => x.id === r.id)) rels.push(r)
     }
   }
   if (ctx.embedder.available && cand.evidence_usages.length) {

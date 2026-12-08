@@ -252,3 +252,20 @@ dsh-qqbot 把非 @ 消息只写进内存历史缓冲（上限 10 条、回复后
 - **梗/中文网络语基准（全部是理解评测，无策展）**：CHEER https://arxiv.org/abs/2505.15071 ；MemeBench https://arxiv.org/abs/2607.27798
 
 组合层面的未见先例：数据型语义匹配库作为被评测产物；ban 作为一等可评分决策（可逆、误 ban 受罚）；多家族 + 按噪音候选归因的子任务计分；硬负例与误 ban 惩罚同时成立。与 ACE 的关系：同为"策展持久内容 → 隐藏下游任务成功率"，差别在 runtime（LLM vs CLI 匹配器）、产物形态（自然语言 vs 结构化规则）与策展信号（训练任务执行反馈、多轮迭代 vs 无反馈集、一次性策展）。完整调研报告含检索渠道与排除理由。
+
+## 十二、跨语种空耳（v0.16，2026-12-08）的文献依据与实证决策
+
+**方法论依据（字形/拼读 vs 音素）**：
+
+- Kwong 2009（NEWS）：E2C 音译中 direct orthographic mapping 已被证明优于音素法；在缺少显式音素表示时，用字形上下文近似音韵上下文。https://aclanthology.org/W09-3537/
+- Kwong 2011（PACLIC）：syllable-based maximum matching，用 Onset First Principle 切英文音节再与中文音节块对齐。https://aclanthology.org/Y11-1002/
+- Jiang & Sun 2009（NEWS）：规则切音节 → English syllable→Pinyin（EP）模型 → 拼音→汉字，与本实现的「读音/拼读 → 拼音音节 → 中文对齐」同构。http://nlp.csie.ncnu.edu.tw/~shin/acl-ijcnlp2009/proceedings/CDROM/NEWS/NEWS-2009.pdf
+- Yao & Kondrak 2015（NAACL）：音译同时携带拼写与读音信息，联合建模优于单侧——本实现因此保留 CMUdict 主读音，只对未登录词回退拼读。https://aclanthology.org/N15-1095/
+- 北京大学学报 2016《基于字形与语音的音译单元对齐方法》：单用字形或单用语音误差都大，融合更准。http://tcci.ccf.org.cn/CONFERENCE/2015/papers/158.pdf
+
+**实证决策（本仓库）**：
+
+- **词典只作主读音**：真实语料 1,391 个拉丁 token 中 CMUdict 未收录 53.2%，且长词 OOV 集中在新造专名（`deepseek/kimi/qwen/grok`）——正是空耳目标。因此不引异常表，未登录词走自然拼读（字形规则：辅音簇拆音节、词尾补元音、静音 e、最大首音）。
+- **专名守卫**：普通小写词典词（`play/from`）与缩写（`UI/hhh/js`）不作空耳候选；借词（`coffee/baby`）走显式 `lex` 别名。真实库 162,266 对（1,027 英文头 × 158 中文词条）在默认门槛下误提示 0。
+- **门槛**：`TRANSLIT_MIN_SCORE = 0.66`；标定见 `benchmarks/transliteration-v1/` 与 `docs/near-sound-adaptation.md` §7.1。
+- **只做写路径**：`surf` 候选关联与 `induct` 回执提示，不进实时 `CellMatcher`、不自动写 `aliases`；混合脚本（`Claude大小姐`）暂不参与。

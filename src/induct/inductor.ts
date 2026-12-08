@@ -14,21 +14,23 @@ import type { VectorAnchor } from '../entries.ts'
 import { nextId } from '../ids.ts'
 import { makeRng } from '../lake.ts'
 import { CompiledMatcher, matchCompiled } from '../match/pipeline.ts'
-import { matchTokensTerms } from '../match/skeleton.ts'
+import { matchSideLiteral } from '../match/skeleton.ts'
 import { getEmbedder, vecToBlob } from '../match/vector.ts'
 import { normalizeHead } from '../detect/evidence.ts'
 import {
   type Candidate, type InductionOutput, InductionOutputSchema, type MatcherSpec,
   type Meme, nowIso, type UsageSample,
 } from '../models.ts'
-import { backtestToDict, runBacktest, splitDialogue, type BacktestResult } from './backtest.ts'
+import { backtestToDict, fullScanPhonetic, runBacktest, splitDialogue, type BacktestResult } from './backtest.ts'
 import { validateAndCompile } from './compileMatcher.ts'
+import { transliterationSuggestions, type TransliterationSuggestion } from '../detect/translit.ts'
 
 export interface AddResult {
   meme: Meme
   backtest: BacktestResult | null
   matcher_degraded: boolean
   warnings: string[]
+  transliteration_suggestions: TransliterationSuggestion[]
 }
 
 export function addResultToDict(res: AddResult): Record<string, unknown> {
@@ -40,6 +42,7 @@ export function addResultToDict(res: AddResult): Record<string, unknown> {
     matcher: res.meme.matcher ? 'compiled' : 'vector-only',
     backtest: res.backtest ? backtestToDict(res.backtest) : null,
     warnings: res.warnings,
+    transliteration_suggestions: res.transliteration_suggestions,
   }
 }
 
@@ -49,6 +52,8 @@ export interface EvidenceOpts {
   force?: boolean
   match_aliases?: boolean
   holdout_texts?: string[] | null
+  /** 显式全量语料湖 Phonetic Diff（默认只跑 backtest.negatives 采样）。 */
+  full_phonetic_scan?: boolean
 }
 
 /** 新词条与库内其他词条同名/同别名 → 应走 iterate 而非重复入库。 */
@@ -97,7 +102,7 @@ function applyAliasMatching(out: InductionOutput): InductionOutput {
   const aliases = [...new Set(matched.aliases.map((a) => a.trim()).filter((a) => a && !a.includes('<')))]
   if (!aliases.length) return matched
   const lex = matched.matcher.patterns.filter((p) => p.kind === 'lex')
-  if (!lex.length) matched.matcher.patterns.push({ kind: 'lex', terms: [...aliases], tokens: [], trigger_terms: [], trigger_tokens: [], response_terms: [], response_tokens: [] })
+  if (!lex.length) matched.matcher.patterns.push({ kind: 'lex', terms: [...aliases] })
   else for (const p of lex) p.terms = [...new Set([...p.terms, ...aliases])]
   return matched
 }
@@ -109,8 +114,8 @@ function matchesCanonicalEvidence(out: InductionOutput, text: string): boolean {
   if (!out.name.includes('<') && normalized.includes(normalizeHead(out.name))) return true
   return (out.matcher?.patterns ?? []).some((p) => {
     if (p.kind === 'lex') return p.terms.some((term) => normalized.includes(normalizeHead(term)))
-    if (p.kind === 'skeleton') return Boolean(matchTokensTerms(text, p.tokens, []))
-    return Boolean(matchTokensTerms(text, p.response_tokens, p.response_terms))
+    if (p.kind === 'skeleton') return Boolean(matchSideLiteral({ skel: p.tokens }, text))
+    return Boolean(matchSideLiteral(p.response, text))
   })
 }
 
@@ -126,7 +131,7 @@ function hasValidHoldoutPair(out: InductionOutput, texts: string[], ctxs: Array<
     const ctx = contexts[i]
     if (!ctx || ctx.length < 2) return false
     return (out.matcher?.patterns ?? []).some((p) => p.kind === 'interaction'
-      && matchTokensTerms(ctx[0], p.trigger_tokens, p.trigger_terms))
+      && matchSideLiteral(p.trigger, ctx[0]))
   })
 }
 
@@ -136,8 +141,8 @@ function validInteractionPair(db: DatabaseSync, sample: HoldoutSample, out: Indu
   if (!row) return false
   const parent = row.message as string
   return (out.matcher?.patterns ?? []).some((p) => p.kind === 'interaction'
-    && matchTokensTerms(parent, p.trigger_tokens, p.trigger_terms)
-    && matchTokensTerms(sample.text, p.response_tokens, p.response_terms))
+    && matchSideLiteral(p.trigger, parent)
+    && matchSideLiteral(p.response, sample.text))
 }
 
 /** 留出集构建：候选用例按 canonical keys 去污染，直接洗牌样本以保留 pair/parent。 */
@@ -207,6 +212,8 @@ async function gateAndBuild(
     force?: boolean
     /** 未声明 platform 时的回落标签（surf 候选 = bilibili，其余来源 []）。 */
     platform?: string[]
+    /** 显式全量语料湖语音diff（慢，默认只采样）。 */
+    full_phonetic_scan?: boolean
   },
 ): Promise<[Meme, BacktestResult | null, string[], boolean]> {
   const warnings: string[] = []
@@ -247,7 +254,8 @@ async function gateAndBuild(
   let bt: BacktestResult | null = null
   if (meme.matcher !== null) {
     const pos = opts.positives ?? meme.examples
-    bt = runBacktest(db, meme, new CompiledMatcher(meme), pos, {
+    const cm = new CompiledMatcher(meme, { config: cfg.phoneticStrength })
+    bt = runBacktest(db, meme, cm, pos, {
       holdout: cfg.backtest.holdout,
       holdout_texts: opts.holdout_texts || null,
       holdout_ctx: opts.holdout_ctx || null,
@@ -255,6 +263,7 @@ async function gateAndBuild(
       max_fp: cfg.backtest.max_fp,
       negatives: cfg.backtest.negatives,
     })
+    if (opts.full_phonetic_scan) bt.phonetic_full_scan = fullScanPhonetic(db, cm)
     if (!bt.passed) {
       if (strict && !force) {
         const detail = `留出命中 ${pct(bt.hit_rate)}（门槛 ${pct(cfg.backtest.min_hit)}），`
@@ -351,9 +360,12 @@ export async function runAddEntry(
     positives, holdout_texts: holdoutTexts, holdout_ctx: holdoutCtx,
     platform: cands.length ? ['bilibili'] : [],
     strict: true, force: opts.force ?? false,
+    full_phonetic_scan: opts.full_phonetic_scan,
   })
 
   const vectors = await embedExamples(meme, cfg)
+  // 音译候选：英文词条 ↔ 库内中文词条（只提示，不写 aliases、不改 entry schema）
+  const transliteration_suggestions = await transliterationSuggestions(db, meme)
   // 词条+FTS+向量、候选收口、审计日志整体提交：中断不会留下"词条已入库但
   // 候选没收口/审计缺失"的半步状态（saveMeme 拆开写时曾有这个窗口）
   const closed = tx(db, () => {
@@ -366,12 +378,13 @@ export async function runAddEntry(
       backtest: bt ? backtestToDict(bt) : null,
       forced_vector_only: degraded,
       force_used: Boolean(opts.force),
+      transliteration_suggestions,
       closed_cids: closed.cids,
       closed_heads: closed.heads,
     })
     return closed
   })
-  return { meme, backtest: bt, matcher_degraded: degraded, warnings }
+  return { meme, backtest: bt, matcher_degraded: degraded, warnings, transliteration_suggestions }
 }
 
 /** iterate：带证据亲写修订版，原位更新并保留 id/state/stats。 */
@@ -427,6 +440,7 @@ export async function runIterate(
   const [meme2, bt, warnings, gateDegraded] = await gateAndBuild(db, cfg, out, {
     base: meme, positives, holdout_texts: holdoutTexts, holdout_ctx: holdoutCtx,
     strict: true, force: opts.force ?? false,
+    full_phonetic_scan: opts.full_phonetic_scan,
   })
   let degraded = gateDegraded
   if (matcherEvidenceForced && meme2.matcher !== null) {
@@ -443,6 +457,7 @@ export async function runIterate(
     }].slice(-8)
   }
   const vectors = await embedExamples(meme2, cfg)
+  const transliteration_suggestions = await transliterationSuggestions(db, meme2)
   const closed = tx(db, () => {
     saveMeme(db, meme2, vectors)
     const closed = settleCandidates(db, meme2, cands)
@@ -456,12 +471,13 @@ export async function runIterate(
       forced_vector_only: degraded,
       force_used: Boolean(opts.force),
       matcher_evidence_forced: matcherEvidenceForced,
+      transliteration_suggestions,
       closed_cids: closed.cids,
       closed_heads: closed.heads,
     })
     return closed
   })
-  return { meme: meme2, backtest: bt, matcher_degraded: degraded, warnings }
+  return { meme: meme2, backtest: bt, matcher_degraded: degraded, warnings, transliteration_suggestions }
 }
 
 function recordToSample(u: Record<string, unknown>): HoldoutSample {

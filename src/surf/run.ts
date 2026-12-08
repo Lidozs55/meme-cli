@@ -20,6 +20,7 @@ import { loadMatchers, scanTexts } from '../match/pipeline.ts'
 import { nowIso, todayIso } from '../models.ts'
 import { claimPendingIngest, reapLake } from '../lake.ts'
 import { runFetch, type FetchResult } from '../fetch/sampler.ts'
+import { pruneStorage } from '../maintenance.ts'
 import * as present from './present.ts'
 
 const stringList = (db: DatabaseSync, key: string): string[] => {
@@ -145,9 +146,9 @@ export function handleBan(db: DatabaseSync, words: string[]): string[] {
 }
 
 /** 已有词条野外频率复查：命中计数、变体提示、爆发上升、存活/复活转移。 */
-function wildRecheck(db: DatabaseSync, cfg: ResolvedConfig, roundId: number): Array<Record<string, string>> {
+function wildRecheck(db: DatabaseSync, cfg: ResolvedConfig, roundId: number, phoneticCli?: number): Array<Record<string, string>> {
   const day = todayIso()
-  const matchers = loadMatchers(db)
+  const matchers = loadMatchers(db, { cli: phoneticCli, config: cfg.phoneticStrength })
   const rows = db.prepare('SELECT rpid, message, parent FROM lake_comments WHERE round_id=?').all(roundId) as Row[]
   const dynamics: Array<Record<string, string>> = []
   if (!rows.length || !matchers.length) return dynamics
@@ -161,20 +162,23 @@ function wildRecheck(db: DatabaseSync, cfg: ResolvedConfig, roundId: number): Ar
     }
     return [r.message as string, ctx]
   })
-  const [counts, excerpts] = scanTexts(matchers, items)
+  const [counts, excerpts, phoneticExcerpts] = scanTexts(matchers, items)
   for (const [mid, hits] of counts) {
     const m = entries.get(db, mid)
     if (!m) continue
     const oldState = m.state
     lifecycle.noteWildMatch(db, m, roundId, day, hits, cfg.lifecycle.promote_rounds)
-    // 变体提示：命中摘录不在已知词表内 → 骨架漂移信号
+    // 变体提示：命中摘录不在已知词表内 → 骨架/谐音漂移信号
     const known = [m.name, ...m.aliases]
-    for (const ex of [...(excerpts.get(mid) ?? [])].slice(0, 3)) {
+    const phonetic = phoneticExcerpts.get(mid)
+    const candidates = [...(excerpts.get(mid) ?? [])]
+    for (const ex of candidates.slice(0, 3)) {
       if (ex.length >= 2 && !known.some((k) => k && (k.includes(ex) || ex.includes(k)))) {
+        const homophone = phonetic?.has(ex) ?? false
         dynamics.push({
           id: mid, name: m.name,
-          change: `新形态"${ex.slice(0, 16)}"出现（${hits} 次命中）`,
-          action: '可 edit variant 收编',
+          change: `${homophone ? '谐音' : '新'}形态"${ex.slice(0, 16)}"出现（${hits} 次命中）`,
+          action: homophone ? '可 edit variant 收编（谐音变体）' : '可 edit variant 收编',
         })
         break
       }
@@ -347,6 +351,8 @@ export interface SurfOpts {
   noFetch?: boolean
   probe?: string[]
   full?: boolean
+  /** CLI --phonetic：覆盖全局/词条级 α（0 = 本轮关闭语音匹配）。 */
+  phonetic?: number
   signal?: AbortSignal
   /** 测试注入的假 fetcher。 */
   fetch?: (db: DatabaseSync, cfg: ResolvedConfig['fetch'], roundId: number, sessdata: string, probe: string[], signal?: AbortSignal) => Promise<FetchResult>
@@ -381,7 +387,7 @@ export async function runSurf(db: DatabaseSync, cfg: ResolvedConfig, opts: SurfO
     }
 
     const sig = await updateSignals(db, cfg, roundId)
-    const dynamics = wildRecheck(db, cfg, roundId)
+    const dynamics = wildRecheck(db, cfg, roundId, opts.phonetic)
     const fadeChanges = lifecycle.checkFade(db, cfg.lifecycle)
     const trans = await lifecycle.transitionCandidates(db, cfg, roundId)
     const reap = lifecycle.reapCandidates(db, cfg.lifecycle, roundId)
@@ -391,6 +397,8 @@ export async function runSurf(db: DatabaseSync, cfg: ResolvedConfig, opts: SurfO
     kvSet(db, 'surf_round', String(roundId))
     kvSet(db, 'surf_hotwords', JSON.stringify(fres ? fres.hot_keywords : []))
     db.prepare("UPDATE surf_runs SET status='completed', finished_at=? WHERE round_id=?").run(nowIso(), roundId)
+    // 存储滚动边界（默认触发）：轮次已落 completed，维护失败只进 zones.storage.error，不回滚本轮
+    const storage = pruneStorage(db, cfg.lifecycle, roundId)
 
     const qualified = await currentQualified(db, cfg, roundId, false)
     const pageItems = qualified.slice(0, opts.full ? FULL_DUMP_CAP : roundSize)
@@ -410,6 +418,7 @@ export async function runSurf(db: DatabaseSync, cfg: ResolvedConfig, opts: SurfO
     zones.signals = { ...sig }
     zones.candidate_transitions = trans
     zones.reap = { ...reap, lake_comments: lakeReaped }
+    zones.storage = storage
     zones.counts.reap = reap.low_value + reap.dead
     zones.dynamics_raw = dynamics
     zones.dynamics = dynamics

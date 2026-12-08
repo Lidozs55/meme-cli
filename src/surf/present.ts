@@ -66,7 +66,7 @@ export function candLine(db: DatabaseSync, c: Candidate, relatedNames: Map<strin
   if (c.related.length) {
     const r0 = c.related[0]
     const nm = relatedNames.get(r0.id) ?? r0.id
-    const arrow = ({ same_form: '同形？', derived: '衍生？', related: '相近' } as Record<string, string>)[r0.type]
+    const arrow = ({ same_form: '同形？', derived: '衍生？', related: '相近', homophone: '同音？', transliteration: '音译？' } as Record<string, string>)[r0.type]
     rel = `   ← 与 ${nm} ${arrow}`
   }
   const head = c.head.length <= 24 ? c.head : c.head.slice(0, 23) + '…'
