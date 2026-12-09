@@ -8,7 +8,8 @@ import { mkdirSync, statSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { dbForeign } from './errors.ts'
-import { SCHEMA_VERSION } from './version.ts'
+import { PHONETIC_ENGINE, SCHEMA_VERSION } from './version.ts'
+export { PHONETIC_ENGINE }
 
 export const APP_ID = 0x4d454d46 // 'MEMF'——dsh-meme 独立谱系，异构旧库在此即被拒
 
@@ -212,6 +213,7 @@ export function connect(dbPath: string): DatabaseSync {
     db.exec(DDL)
     db.exec(`PRAGMA application_id=${APP_ID}`)
     db.exec(`PRAGMA user_version=${SCHEMA_VERSION}`)
+    kvSet(db, 'phonetic_engine', PHONETIC_ENGINE)
     return db
   }
   const app = (db.prepare('PRAGMA application_id').get() as Row).application_id as number

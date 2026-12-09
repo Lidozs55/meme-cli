@@ -15,7 +15,10 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { LifecycleConfig } from './config.ts'
 import type { Row } from './db.ts'
-import { tx } from './db.ts'
+import { kvSet, PHONETIC_ENGINE, tx } from './db.ts'
+import { validateAndCompile } from './induct/compileMatcher.ts'
+import { nowIso, parseMatcherSpec } from './models.ts'
+import { toneStrippedKey } from './phonetic/pinyin.ts'
 import { roundDay } from './lake.ts'
 
 /** 长尾折叠行的 phrase 键：含 NUL，不可能与任何真实归一化词头冲突。 */
@@ -80,4 +83,45 @@ export function pruneStorage(db: DatabaseSync, cfg: LifecycleConfig, roundId: nu
     res.error = e instanceof Error ? e.message : String(e)
   }
   return res
+}
+
+export interface PhoneticRebuildResult {
+  engine: string
+  memes_updated: number
+  candidates_updated: number
+}
+
+/**
+ * 按当前端读音引擎（ts:pinyin-pro）在单事务内重建全部派生读音缓存：
+ * - memes.matcher 中的 compiled_readings（不动除 updated_at 外的源字段）
+ * - candidates.phonetic_key
+ * - kv_meta.phonetic_engine
+ */
+export function rebuildPhoneticCache(db: DatabaseSync): PhoneticRebuildResult {
+  let memesUpdated = 0
+  let candidatesUpdated = 0
+  const now = nowIso()
+  tx(db, () => {
+    const memeRows = db.prepare('SELECT id, matcher FROM memes WHERE matcher IS NOT NULL').all() as Row[]
+    const updMeme = db.prepare('UPDATE memes SET matcher=?, updated_at=? WHERE id=?')
+    for (const row of memeRows) {
+      try {
+        const spec = parseMatcherSpec(JSON.parse(row.matcher as string))
+        validateAndCompile(spec)
+        updMeme.run(JSON.stringify(spec), now, row.id as string)
+        memesUpdated += 1
+      } catch {
+        // 损坏的 matcher 留待人工 iterate 修复，不阻断整库重建
+      }
+    }
+    const candRows = db.prepare('SELECT cid, head FROM candidates').all() as Row[]
+    const updCand = db.prepare('UPDATE candidates SET phonetic_key=? WHERE cid=?')
+    for (const row of candRows) {
+      const key = toneStrippedKey(row.head as string)
+      updCand.run(key, row.cid as string)
+      candidatesUpdated += 1
+    }
+    kvSet(db, 'phonetic_engine', PHONETIC_ENGINE)
+  })
+  return { engine: PHONETIC_ENGINE, memes_updated: memesUpdated, candidates_updated: candidatesUpdated }
 }

@@ -1,6 +1,6 @@
 /** 词条库：CRUD + FTS 同步 + 例句向量锚点同步（例句级而非词条级）。 */
 import type { DatabaseSync } from 'node:sqlite'
-import type { Row } from './db.ts'
+import { kvGet, kvSet, PHONETIC_ENGINE, type Row } from './db.ts'
 import {
   MemeSchema, parseMatcherSpec, type Meme, nowIso,
 } from './models.ts'
@@ -75,6 +75,7 @@ export function allMemes(db: DatabaseSync, states?: string[]): Meme[] {
 /** 全量保存 + FTS 同步；vectors 非空时重建该词条的例句向量。 */
 export function save(db: DatabaseSync, meme: Meme, vectors: VectorAnchor[] | null = null): void {
   meme.updated_at = nowIso()
+  if (kvGet(db, 'phonetic_engine') === null) kvSet(db, 'phonetic_engine', PHONETIC_ENGINE)
   db.prepare(
     'INSERT INTO memes(id,name,aliases,class,lineage,platform,state,birth,matcher,card,'
     + 'examples,drift,stats,wild_rounds,revived_pending,created_at,updated_at) '
