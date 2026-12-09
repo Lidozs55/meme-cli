@@ -1,0 +1,44 @@
+name: CI (Python / AstrBot Plugin)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'astrbot-meme-cli/**'
+      - 'spec/**'
+      - 'benchmarks/**'
+      - '.github/workflows/ci-py.yml'
+  pull_request:
+    paths:
+      - 'astrbot-meme-cli/**'
+      - 'spec/**'
+      - 'benchmarks/**'
+      - '.github/workflows/ci-py.yml'
+
+jobs:
+  test-py:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ['3.10', '3.11', '3.12']
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r astrbot-meme-cli/requirements.txt pytest pyyaml jsonschema
+
+      - name: Syntax & manifest validation
+        working-directory: astrbot-meme-cli
+        run: |
+          python -m compileall -q main.py core adapter tests
+          python -c "import yaml, json; yaml.safe_load(open('metadata.yaml')); json.load(open('_conf_schema.json'))"
+
+      - name: Run pytest (including phonetic-v1 & transliteration-v1 benchmarks)
+        working-directory: astrbot-meme-cli
+        run: pytest -v

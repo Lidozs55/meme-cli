@@ -7,7 +7,7 @@
  * 全本地执行；α 由 `--phonetic` > matcher.phonetic_strength > config.phonetic_strength 解析。
  */
 import type { DatabaseSync } from 'node:sqlite'
-import type { Row } from '../db.ts'
+import { kvGet, PHONETIC_ENGINE, type Row } from '../db.ts'
 import { allMemes, get as getMeme } from '../entries.ts'
 import type { Constraints, Meme } from '../models.ts'
 import { analyze, type AnalyzedText } from '../phonetic/cells.ts'
@@ -34,6 +34,8 @@ export interface PhoneticOptions {
   cli?: number
   /** config.json phonetic_strength。 */
   config?: number
+  /** 是否使用库内预计算的 compiled_readings（引擎不一致时为 false）。 */
+  useCompiledReadings?: boolean
 }
 
 export interface MatchHit {
@@ -68,17 +70,18 @@ export class CompiledMatcher {
     this.excludeSurface = spec?.exclude_surface ?? []
     this.alpha = resolveAlpha(opts.cli, spec?.phonetic_strength, opts.config)
     if (!spec) return
+    const precomputed = opts.useCompiledReadings === false ? undefined : spec.compiled_readings
     for (const p of spec.patterns) {
       if (p.kind === 'lex') {
         const terms = p.terms.filter((t) => t && t.trim())
         this.lexSets.push({
           terms,
-          compiled: terms.map((t) => compileLiteral(t, spec.phonetic, spec.compiled_readings)),
+          compiled: terms.map((t) => compileLiteral(t, spec.phonetic, precomputed)),
         })
       } else if (p.kind === 'skeleton') {
-        this.skeletons.push(compileSkeleton(p.tokens, spec.phonetic, spec.compiled_readings))
+        this.skeletons.push(compileSkeleton(p.tokens, spec.phonetic, precomputed))
       } else {
-        this.interactions.push(compileInteraction(p, spec.phonetic, spec.compiled_readings))
+        this.interactions.push(compileInteraction(p, spec.phonetic, precomputed))
       }
     }
   }
@@ -89,8 +92,17 @@ export class CompiledMatcher {
   }
 }
 
+const warnedMismatch = new WeakSet<DatabaseSync>()
+
 export function loadMatchers(db: DatabaseSync, phonetic: PhoneticOptions = {}): CompiledMatcher[] {
-  return allMemes(db).filter((m) => m.matcher !== null).map((m) => new CompiledMatcher(m, phonetic))
+  const dbEngine = kvGet(db, 'phonetic_engine')
+  const mismatch = dbEngine !== null && dbEngine !== PHONETIC_ENGINE
+  if (mismatch && !warnedMismatch.has(db)) {
+    warnedMismatch.add(db)
+    console.error(`[meme] 库内读音引擎为 ${dbEngine}（当前 ${PHONETIC_ENGINE}），已忽略预计算读音并回退运行时计算；可执行 rebuildPhoneticCache 重建。`)
+  }
+  const opts: PhoneticOptions = mismatch ? { ...phonetic, useCompiledReadings: false } : phonetic
+  return allMemes(db).filter((m) => m.matcher !== null).map((m) => new CompiledMatcher(m, opts))
 }
 
 const emptyConstraints = (): Constraints => ({

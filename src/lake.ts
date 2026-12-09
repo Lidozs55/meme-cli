@@ -13,7 +13,7 @@ export function commentsForRound(db: DatabaseSync, roundId: number): Row[] {
  * 会以标题权重进语料立户。 */
 export function titlesForRound(db: DatabaseSync, roundId: number): Array<{ aid: number; title: string; pubdate: number }> {
   return (db.prepare(
-    "SELECT aid, title, pubdate FROM lake_videos WHERE round_id=? AND title != '' AND source != 'qq'",
+    "SELECT aid, title, pubdate FROM lake_videos WHERE round_id=? AND title != '' AND source NOT IN ('qq', 'chat')",
   ).all(roundId) as Row[]).map((r) => ({
     aid: r.aid as number, title: r.title as string, pubdate: Number(r.pubdate ?? 0),
   }))
@@ -158,6 +158,6 @@ export function ingestGroupMessages(
  * B站行由 fetch 写入时即带轮次号，round_id=0 只会是群聊行，无需额外过滤。 */
 export function claimPendingIngest(db: DatabaseSync, roundId: number): number {
   const res = db.prepare('UPDATE lake_comments SET round_id=? WHERE round_id=0').run(roundId)
-  db.prepare("UPDATE lake_videos SET round_id=? WHERE round_id=0 AND source='qq'").run(roundId)
+  db.prepare("UPDATE lake_videos SET round_id=? WHERE round_id=0 AND source IN ('qq', 'chat')").run(roundId)
   return Number(res.changes)
 }

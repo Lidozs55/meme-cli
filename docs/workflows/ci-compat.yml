@@ -1,0 +1,52 @@
+name: CI (Cross-Language DB Compatibility)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'spec/**'
+      - 'src/**'
+      - 'astrbot-meme-cli/**'
+      - 'scripts/compat-smoke.ts'
+      - '.github/workflows/ci-compat.yml'
+  pull_request:
+    paths:
+      - 'spec/**'
+      - 'src/**'
+      - 'astrbot-meme-cli/**'
+      - 'scripts/compat-smoke.ts'
+      - '.github/workflows/ci-compat.yml'
+
+jobs:
+  compat-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Node & Python dependencies
+        run: |
+          npm ci
+          pip install -r astrbot-meme-cli/requirements.txt
+
+      - name: TS seed -> Python verify (including cross-engine phonetic fallback & rebuild)
+        env:
+          MEME_EMBED_OFF: '1'
+        run: |
+          npx tsx scripts/compat-smoke.ts seed /tmp/ts_to_py.db
+          python astrbot-meme-cli/tests/compat_smoke.py verify /tmp/ts_to_py.db
+
+      - name: Python seed -> TS verify (including cross-engine phonetic fallback & rebuild)
+        env:
+          MEME_EMBED_OFF: '1'
+        run: |
+          python astrbot-meme-cli/tests/compat_smoke.py seed /tmp/py_to_ts.db
+          npx tsx scripts/compat-smoke.ts verify /tmp/py_to_ts.db
