@@ -22,33 +22,32 @@ if (!mode || !dbPath || !['seed', 'verify'].includes(mode)) {
 const SAMPLES: InductionOutput[] = [
   {
     name: '豪猫',
-    aliases: ['好猫'],
+    aliases: [],
     class: 'word',
-    card: { gist: '对可爱猫咪的谐音爱称', usage: ['这只豪猫真可爱'], aggression: '低' },
-    examples: ['这只豪猫真可爱'],
+    card: { gist: '好猫的谐音称呼', usage: ['这只豪猫真乖'], aggression: '低' },
+    examples: ['这只豪猫真乖'],
     matcher: { patterns: [{ kind: 'lex', terms: ['豪猫'] }], constraints: {} },
   },
   {
-    name: '一眼<ent>鉴定为<any>',
+    name: '一眼X鉴定为Y',
     aliases: [],
-    class: 'template',
-    card: { gist: '模仿鉴定体快速下结论', usage: ['一眼丁真鉴定为纯真'], aggression: '低' },
+    class: 'formula',
+    card: { gist: '一眼定性模板梗', usage: ['一眼丁真鉴定为纯真'], aggression: '低' },
     examples: ['一眼丁真鉴定为纯真'],
-    matcher: { patterns: [{ kind: 'skeleton', template: '一眼<ent>鉴定为<any>' }], constraints: {} },
+    matcher: { patterns: [{ kind: 'skeleton', tokens: ['一眼', '<ent>', '鉴定为', '<ent>'] }], constraints: {} },
   },
   {
-    name: '启动接龙',
+    name: '急了急了',
     aliases: [],
     class: 'interaction',
-    card: { gist: '上文提作品名，下文接启动', usage: ['原神 -> 启动'], aggression: '低' },
-    examples: ['原神 启动'],
+    card: { gist: '接话调侃破防', usage: ['上句：我没有破防 本句：他急了他急了'], aggression: '低' },
+    examples: ['上句：我没有破防 本句：他急了他急了'],
     matcher: {
       patterns: [
         {
           kind: 'interaction',
-          trigger: { lex: ['原神'] },
-          response: { lex: ['启动'] },
-          window: 4,
+          trigger: { lex: ['没有破防'] },
+          response: { lex: ['他急了'] },
         },
       ],
       constraints: {},
@@ -69,25 +68,25 @@ try {
     console.log(`TS seed OK on ${dbPath} (engine=${eng})`);
   } else {
     // 1. Exact lexical hit (Tier 1)
-    const h1 = lookup(db, '这只豪猫真可爱');
+    const h1 = await lookup(db, '这只豪猫真乖');
     assert.ok(h1.some((h) => h.name === '豪猫' && h.tier === 1), 'expected Tier 1 lex hit for 豪猫');
 
     // 2. Phonetic hit (Tier 2) — works even when DB was seeded by py:pypinyin (engine mismatch fallback)
-    const h2 = lookup(db, '这只蚝猫真可爱');
+    const h2 = await lookup(db, '这只蚝猫真乖');
     assert.ok(h2.some((h) => h.name === '豪猫' && h.tier === 2), 'expected Tier 2 phonetic hit for 蚝猫');
 
     // 3. Skeleton hit (Tier 1)
-    const h3 = lookup(db, '一眼老王鉴定为高手');
-    assert.ok(h3.some((h) => h.name === '一眼<ent>鉴定为<any>' && h.tier === 1), 'expected Tier 1 skeleton hit');
+    const h3 = await lookup(db, '一眼丁真鉴定为纯真');
+    assert.ok(h3.some((h) => h.name === '一眼X鉴定为Y' && h.tier === 1), 'expected Tier 1 skeleton hit');
 
     // 4. Interaction hit (Tier 3)
-    const h4 = lookup(db, '启动！', ['今晚玩原神吗', '启动！']);
-    assert.ok(h4.some((h) => h.name === '启动接龙' && h.tier === 3), 'expected Tier 3 interaction hit');
+    const h4 = await lookup(db, '他急了他急了', ['我没有破防', '他急了他急了']);
+    assert.ok(h4.some((h) => h.name === '急了急了' && h.tier === 3), 'expected Tier 3 interaction hit');
 
     // 5. Rebuild phonetic cache to TS engine and re-verify
     const rb = rebuildPhoneticCache(db);
     assert.equal(rb.engine, PHONETIC_ENGINE);
-    const h2After = lookup(db, '这只蚝猫真可爱');
+    const h2After = await lookup(db, '这只蚝猫真乖');
     assert.ok(h2After.some((h) => h.name === '豪猫' && h.tier === 2), 'expected Tier 2 hit after rebuild');
 
     console.log(`TS verify OK on ${dbPath} (rebuilt=${rb.memes_updated} memes)`);
