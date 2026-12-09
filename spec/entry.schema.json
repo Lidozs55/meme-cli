@@ -1,0 +1,158 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/The-Astral-Express-Family/meme-cli/spec/entry.schema.json",
+  "title": "Meme Entry (InductionOutput)",
+  "description": "Cross-language JSON Schema for meme entries used by add/iterate in both TypeScript and Python implementations.",
+  "type": "object",
+  "required": ["name", "class", "card"],
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Canonical meme name (most common form)."
+    },
+    "aliases": {
+      "type": "array",
+      "items": { "type": "string" },
+      "default": []
+    },
+    "class": {
+      "type": "string",
+      "enum": ["word", "formula", "format", "interaction", "event", "derived"]
+    },
+    "birth_circa": {
+      "type": ["string", "null"],
+      "default": null
+    },
+    "card": {
+      "type": "object",
+      "required": ["gist"],
+      "additionalProperties": false,
+      "properties": {
+        "gist": { "type": "string" },
+        "usage": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": []
+        },
+        "taboo": { "type": ["string", "null"], "default": null },
+        "register": { "type": ["string", "null"], "default": null },
+        "aggression": { "type": ["string", "null"], "default": null }
+      }
+    },
+    "examples": {
+      "type": "array",
+      "items": { "type": "string" },
+      "default": []
+    },
+    "matcher": {
+      "anyOf": [
+        { "type": "null" },
+        { "$ref": "#/$defs/MatcherSpec" }
+      ],
+      "default": null
+    },
+    "lineage_parent": { "type": ["string", "null"], "default": null },
+    "lineage_mutation": { "type": ["string", "null"], "default": null },
+    "notes": { "type": ["string", "null"], "default": null }
+  },
+  "$defs": {
+    "Constraints": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "standalone": { "type": "boolean", "default": false },
+        "sentence_final": { "type": "boolean", "default": false },
+        "forbid_inner": { "type": "boolean", "default": false },
+        "forbid_context": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": []
+        },
+        "require_context": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": []
+        },
+        "context_window": { "type": "integer", "default": 12 }
+      }
+    },
+    "InteractionSide": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "lex": { "type": "array", "items": { "type": "string" } },
+        "skel": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "PatternSpec": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["kind"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": { "const": "lex" },
+            "terms": { "type": "array", "items": { "type": "string" }, "default": [] }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["kind"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": { "const": "skeleton" },
+            "tokens": { "type": "array", "items": { "type": "string" }, "default": [] }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["kind", "trigger", "response"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": { "const": "interaction" },
+            "trigger": { "$ref": "#/$defs/InteractionSide" },
+            "response": { "$ref": "#/$defs/InteractionSide" }
+          }
+        }
+      ]
+    },
+    "MatcherSpec": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "patterns": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/PatternSpec" },
+          "default": []
+        },
+        "constraints": { "$ref": "#/$defs/Constraints" },
+        "phonetic": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        },
+        "compiled_readings": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        },
+        "phonetic_strength": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "exclude_surface": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": []
+        }
+      }
+    }
+  }
+}
