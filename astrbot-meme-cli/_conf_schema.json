@@ -1,0 +1,68 @@
+{
+  "db_path": {
+    "type": "string",
+    "description": "梗库 SQLite 路径",
+    "hint": "留空时默认存放在 AstrBot 插件数据目录（data/plugin_data/astrbot_plugin_meme/meme.db）；也可指向已有 TS/Python 生成的 .db 文件实现跨端共用。",
+    "default": ""
+  },
+  "enable_collect": {
+    "type": "bool",
+    "description": "启用群聊消息旁路采集",
+    "hint": "将群聊纯文本消息攒批写入 SQLite 原始湖（round_id=0），供 /meme surf 认领并发现群聊新梗。",
+    "default": true
+  },
+  "group_allow": {
+    "type": "list",
+    "description": "群白名单",
+    "hint": "留空表示允许全部群聊；可填写纯群号（如 123456789）或带平台前缀（如 aiocqhttp:123456789）。",
+    "default": []
+  },
+  "auto_lookup": {
+    "type": "bool",
+    "description": "LLM 请求前自动预查梗",
+    "hint": "在触发 LLM 回复前结合群最近 10 条上下文自动查梗，命中时将紧凑玩梗卡注入上下文。",
+    "default": true
+  },
+  "phonetic_strength": {
+    "type": "float",
+    "description": "语音近音匹配强度 (α)",
+    "hint": "范围 0.0~1.0，默认 0.5；设为 0 关闭 Tier 2 语音扩散。",
+    "default": 0.5,
+    "slider": {
+      "min": 0.0,
+      "max": 1.0,
+      "step": 0.05
+    }
+  },
+  "flush_size": {
+    "type": "int",
+    "description": "采集攒批条数阈值",
+    "hint": "内存队列达到此条数时立即刷盘。",
+    "default": 200
+  },
+  "flush_interval_sec": {
+    "type": "int",
+    "description": "采集攒批刷新间隔（秒）",
+    "hint": "队列非空时最长等待多少秒刷盘一次。",
+    "default": 30
+  },
+  "bili_sessdata": {
+    "type": "string",
+    "description": "B 站 SESSDATA Cookie（可选）",
+    "hint": "用于 /meme surf 采样完整评论区；留空时仍可匿名采样热门视频与群聊池。",
+    "default": "",
+    "secret": true
+  },
+  "surf_max_videos": {
+    "type": "int",
+    "description": "每轮 surf 采样视频数",
+    "hint": "每轮 /meme surf 从 B 站热门采样的最大视频数量。",
+    "default": 12
+  },
+  "lake_retention_rounds": {
+    "type": "int",
+    "description": "原始湖留存轮次",
+    "hint": "0 表示永久保留原始语料；生产环境可设为 7 以限制数据库体积。",
+    "default": 0
+  }
+}

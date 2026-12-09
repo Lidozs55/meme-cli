@@ -12,6 +12,29 @@
 - **自持数据**：单个 SQLite 文件（默认 `~/.meme/memes.db`），备份 = 拷贝文件；schema 无迁移路径，旧版库文件一律拒收（删除重建）。
 - **干净安装**：`npm install` 即全部（node:sqlite + 预编译二进制依赖），与 harness 分发模型一致。
 
+## 多语言架构与 AstrBot 原生插件
+
+本仓库同时维护 **跨语言契约 (`spec/`)**、**TypeScript CLI / DSH 实现（根目录 `src/`）** 与 **纯 Python AstrBot 原生插件（`astrbot-meme-cli/`）**。两端共用同一 SQLite schema（`application_id = 0x4d454d46`，`user_version = 3`），`.db` 文件支持双向无损挂载。
+
+| 模块域 | TypeScript (`src/`) | Python / AstrBot (`astrbot-meme-cli/`) | 一致性契约 |
+| --- | --- | --- | --- |
+| 存储与模型 | `node:sqlite` + `src/db.ts`, `models.ts` | `sqlite3` + `core/db.py`, `models.py` | 严格遵循 `spec/schema.sql` 与 `spec/entry.schema.json` |
+| 语音与空耳 | `pinyin-pro` + `cmu-pronouncing-dictionary` (`ts:pinyin-pro`) | `pypinyin` + `cmudict` (`py:pypinyin`) | `phonetic-v1` / `transliteration-v1` 基准对齐；跨引擎挂载自动回退运行时读音计算，可按端重建缓存 |
+| 匹配与检索 | 4-Tier (`lex` / `skeleton` / `phonetic` / `interaction` / `vector`) + FTS5/RRF | 4-Tier + FTS5/RRF（纯本地零外部 LLM 依赖） | 同库查梗命中与交互梗触发逻辑一致 |
+| 采集与冲浪 | B 站 WBI 采样 + 统计抽取 + pHash + 群聊入池 | `httpx` B 站 WBI 采样 + 统计抽取 + `imagehash` pHash + 原生消息段入池 | 候选与词条符合同一 `spec/` 契约 |
+| 宿主接入 | `meme` CLI + DSH shim + 可选 QQ 官方 SDK | AstrBot 原生事件流（`main.py` + `adapter/`，零 Node 依赖） | 原生多平台隔离（`<platform>:<group_id>`）、`extra_user_content_parts` 临时注入保 Prompt Caching |
+
+### AstrBot 插件快速安装
+
+`astrbot-meme-cli/` 本身即标准 AstrBot 插件根目录（零 Node.js 依赖，支持自动同步至分发仓 `The-Astral-Express-Family/astrbot_plugin_meme`）：
+
+- 在 AstrBot WebUI 插件管理中安装（或将 `astrbot-meme-cli/` 放入 `data/plugins/astrbot_plugin_meme` 并安装 `requirements.txt`）。
+- 默认数据库路径自动落盘在 AstrBot 持久化目录（`StarTools.get_data_dir("astrbot_plugin_meme") / "meme.db"`），也可在插件配置面板的 `db_path` 直接挂载已有 TS 端 `.db`。
+- 跨引擎挂载 TS/Python 生成的 `.db` 时，`loadMatchers` 会自动识别 `kv_meta.phonetic_engine` 不一致并回退本端运行时读音计算，随后可执行 `/meme rebuild_phonetic`（或 TS 端 `rebuildPhoneticCache(db)`）重建派生读音缓存。
+- 详细配置、指令与权限说明见 [`astrbot-meme-cli/README.md`](./astrbot-meme-cli/README.md)，跨语言契约见 [`spec/`](./spec/)。
+
+---
+
 ## 接入形态
 
 一个 npm 包，两个面：

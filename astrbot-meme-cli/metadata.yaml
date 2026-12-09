@@ -1,0 +1,18 @@
+name: astrbot_plugin_meme
+author: The-Astral-Express-Family
+version: "0.16.0"
+desc: |
+  梗百科（meme-cli）纯 Python 原生 AstrBot 插件。
+  支持群聊原生消息段采集入池、4-Tier 连续语音与交互梗自动识别接梗、只读 LLM 查梗工具，以及管理员 B 站冲浪策展闭环。
+  与 TypeScript 端（dsh-meme）共用同一 SQLite Schema，支持跨语言无缝互读互写。
+display_name: 梗百科 (meme-cli)
+short_desc: 群聊自动收梗、4-Tier 语音接梗与 B 站冲浪策展插件
+repo: https://github.com/The-Astral-Express-Family/astrbot_plugin_meme
+category: ai_context
+tags:
+  - meme
+  - 梗百科
+  - 群聊
+  - bilibili
+  - ai_context
+astrbot_version: ">=4.0.0"
