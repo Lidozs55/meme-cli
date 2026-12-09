@@ -6,13 +6,11 @@ on:
     paths:
       - 'astrbot-meme-cli/**'
       - 'spec/**'
-      - 'benchmarks/**'
       - '.github/workflows/ci-py.yml'
   pull_request:
     paths:
       - 'astrbot-meme-cli/**'
       - 'spec/**'
-      - 'benchmarks/**'
       - '.github/workflows/ci-py.yml'
 
 jobs:
@@ -39,6 +37,6 @@ jobs:
           python -m compileall -q main.py core adapter tests
           python -c "import yaml, json; yaml.safe_load(open('metadata.yaml')); json.load(open('_conf_schema.json'))"
 
-      - name: Run pytest (including phonetic-v1 & transliteration-v1 benchmarks)
+      - name: Run pytest unit tests
         working-directory: astrbot-meme-cli
         run: pytest -v

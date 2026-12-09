@@ -247,7 +247,7 @@ dsh-qqbot 把非 @ 消息只写进内存历史缓冲（上限 10 条、回复后
 - **隐藏测试验证 agent 产物**：SWE-bench https://arxiv.org/abs/2310.06770 ；Commit0 https://arxiv.org/abs/2412.01769 ；MLE-bench https://arxiv.org/abs/2410.07095
 - **持久库状态被评分 + 误伤惩罚**：τ-bench https://arxiv.org/abs/2406.12045 ；AppWorld（collateral damage）https://arxiv.org/abs/2407.18901
 - **对抗硬负例**：BFCL irrelevance https://gorilla.cs.berkeley.edu/blogs/8_berkeley_function_calling_leaderboard.html
-- **策展式增量维护（过程上最接近）**：ACE（Curator 角色，add/update/remove；playbook 作为 Generator 的上下文，按隐藏任务成功率计分）https://arxiv.org/abs/2510.04618 ；其前身 Dynamic Cheatsheet（无标签自策展持久记忆）https://arxiv.org/abs/2504.07952 ；MemoryAgentBench（selective forgetting）https://arxiv.org/abs/2507.05257 ；LongMemEval https://arxiv.org/abs/2410.10813
+- **策展式增量维护（过程上最接近）**：ACE（Curator 角色，add/update/remove；playbook 作为 Generator 的上下文，按隐藏任务成功率计分）https://arxiv.org/abs/2510.04618 ；其前身 Dynamic Cheatsheet（无标签自策展持久记忆）https://arxiv.org/abs/2504.07952 ；MemoryAgentBench（selective forgetting）https://arxiv.org/abs/2507.25257 ；LongMemEval https://arxiv.org/abs/2410.10813
 - **规则/检测器自动生成**：CheckerBench https://arxiv.org/abs/2610.07557 ；AutoPYara（家族聚类）https://arxiv.org/abs/2611.08608
 - **梗/中文网络语基准（全部是理解评测，无策展）**：CHEER https://arxiv.org/abs/2505.15071 ；MemeBench https://arxiv.org/abs/2607.27798
 
@@ -267,5 +267,5 @@ dsh-qqbot 把非 @ 消息只写进内存历史缓冲（上限 10 条、回复后
 
 - **词典只作主读音**：真实语料 1,391 个拉丁 token 中 CMUdict 未收录 53.2%，且长词 OOV 集中在新造专名（`deepseek/kimi/qwen/grok`）——正是空耳目标。因此不引异常表，未登录词走自然拼读（字形规则：辅音簇拆音节、词尾补元音、静音 e、最大首音）。
 - **专名守卫**：普通小写词典词（`play/from`）与缩写（`UI/hhh/js`）不作空耳候选；借词（`coffee/baby`）走显式 `lex` 别名。真实库 162,266 对（1,027 英文头 × 158 中文词条）在默认门槛下误提示 0。
-- **门槛**：`TRANSLIT_MIN_SCORE = 0.66`；标定见 `benchmarks/transliteration-v1/` 与 `docs/near-sound-adaptation.md` §7.1。
+- **门槛**：`TRANSLIT_MIN_SCORE = 0.66`；回归单测见 `tests/test-translit.test.ts` 与 `astrbot-meme-cli/tests/test_phonetic_and_translit.py`（历史标定记录见 `docs/near-sound-adaptation.md` §7.1）。
 - **只做写路径**：`surf` 候选关联与 `induct` 回执提示，不进实时 `CellMatcher`、不自动写 `aliases`；混合脚本（`Claude大小姐`）暂不参与。

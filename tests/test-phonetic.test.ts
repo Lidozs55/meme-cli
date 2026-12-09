@@ -42,6 +42,13 @@ describe('算例（§3.3，含已确认修正）', () => {
     ['伟大无需多言', '伟大wxdy', 0.5, false],
     ['伟大无需多言', '伟大无需多吃', null, false],
     ['Claude大小姐', 'Claude大笑姐', 0.9375, true],
+    // 原 phonetic-v1 边界回归用例（已并入单元测试）
+    ['豪猫', '蚝猫真可爱', 0.95, true],
+    ['好像串了', '好像创了', 0.875, true],
+    ['豪猫', '耗毛', null, false],
+    ['好像串了', '好像串门了', null, false],
+    ['克拉德大小姐', 'claude大小姐', null, false],
+    ['好栓', '好酸', null, false],
   ]
   for (const [term, text, score, hit] of cases) {
     it(`${term} ← ${text}`, () => {
@@ -75,6 +82,12 @@ describe('算例（§3.3，含已确认修正）', () => {
     })
     expect(hitOf(m, '这波电')).toBeNull() // 典 ← 电 单字谐音不得借槽位放行
     expect(hitOf(m, '这波典')).not.toBeNull()
+  })
+
+  it('字面命中（Tier 1）不受语音层影响', () => {
+    const h = hitOf(lexMeme('m_0203', ['豪猫']), '豪猫')
+    expect(h).not.toBeNull()
+    expect(h!.tier).toBe(1)
   })
 })
 

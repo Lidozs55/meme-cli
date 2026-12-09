@@ -19,7 +19,7 @@
 | 模块域 | TypeScript (`src/`) | Python / AstrBot (`astrbot-meme-cli/`) | 一致性契约 |
 | --- | --- | --- | --- |
 | 存储与模型 | `node:sqlite` + `src/db.ts`, `models.ts` | `sqlite3` + `core/db.py`, `models.py` | 严格遵循 `spec/schema.sql` 与 `spec/entry.schema.json` |
-| 语音与空耳 | `pinyin-pro` + `cmu-pronouncing-dictionary` (`ts:pinyin-pro`) | `pypinyin` + `cmudict` (`py:pypinyin`) | `phonetic-v1` / `transliteration-v1` 基准对齐；跨引擎挂载自动回退运行时读音计算，可按端重建缓存 |
+| 语音与空耳 | `pinyin-pro` + `cmu-pronouncing-dictionary` (`ts:pinyin-pro`) | `pypinyin` + `cmudict` (`py:pypinyin`) | 语音与音译回归单测对齐（`tests/test-phonetic.test.ts`、`tests/test-translit.test.ts`、`astrbot-meme-cli/tests/test_phonetic_and_translit.py`）；跨引擎挂载自动回退运行时读音计算，可按端重建缓存 |
 | 匹配与检索 | 4-Tier (`lex` / `skeleton` / `phonetic` / `interaction` / `vector`) + FTS5/RRF | 4-Tier + FTS5/RRF（纯本地零外部 LLM 依赖） | 同库查梗命中与交互梗触发逻辑一致 |
 | 采集与冲浪 | B 站 WBI 采样 + 统计抽取 + pHash + 群聊入池 | `httpx` B 站 WBI 采样 + 统计抽取 + `imagehash` pHash + 原生消息段入池 | 候选与词条符合同一 `spec/` 契约 |
 | 宿主接入 | `meme` CLI + DSH shim + 可选 QQ 官方 SDK | AstrBot 原生事件流（`main.py` + `adapter/`，零 Node 依赖） | 原生多平台隔离（`<platform>:<group_id>`）、`extra_user_content_parts` 临时注入保 Prompt Caching |
@@ -160,7 +160,7 @@ CLI 是独立进程，读不到 harness profile 的 cordis 配置——单源配
 - **词条级护栏**：`matcher.phonetic` 覆写多音字目标读音（数字声调 `"mao2"` 或注音符号 `"māo"`，长度须等于片段汉字数）；`matcher.exclude_surface` 只否决 Tier 2 命中的正字（如 `["好猫"]`），不影响字面命中；固定汉字数 ≤1 的单字梗永不参与语音扩散。
 - **门槛**：`θ = 1 − α·tol(L)`，`tol = 0.7·(1 − e^(−0.55(L−1)))`（L = 固定汉字数 + 字面英文锚 + 骨架槽位，标点不计；固定汉字数 ≤1 时 tol=0）。
 - **写路径**：backtest 额外输出 `phonetic_hits / phonetic_false_positives / phonetic_samples`（Phonetic Diff），`meme add/iterate` 的人读回执会显示「语音新增：命中 +N / 误报 +M」；surf 的 Tier 2 命中计入 `wild_freq_30d` 并以「谐音形态」动态提示（不自动写 aliases）。
-- **benchmark**：`scripts/phonetic-sweep.ts` 在真实库上扫 α 的误报曲线（切片与结果见 `docs/near-sound-adaptation.md` §7）。
+- **回归测试**：语音召回/拒识边界单测见 `tests/test-phonetic.test.ts` 与 `astrbot-meme-cli/tests/test_phonetic_and_translit.py`（历史 α 标定记录见 `docs/near-sound-adaptation.md` §7）。
 
 ### 跨语种空耳（v0.16，写路径）
 
@@ -168,7 +168,7 @@ CLI 是独立进程，读不到 harness profile 的 cordis 配置——单源配
 
 - 读音：`cmu-pronouncing-dictionary`（ISC，按需懒加载）+ 未登录词自然拼读兜底（专名/新词）；ARPAbet → 近似拼音音节，与中文侧做「1 词对 1–3 汉字音节」的加权编辑距离。
 - 出口：`surf` 候选关联 `related: [{ type: 'transliteration' }]`（候选行显示「音译？」）；`meme add/iterate` 回执与审计里的 `transliteration_suggestions`（只提示，不写 `aliases`）。
-- 门槛：`TRANSLIT_MIN_SCORE = 0.66`；专名守卫排除普通小写词（`play`）与缩写（`UI/hhh`），借词（`coffee`/`baby`）走显式 `lex` 别名。标定见 `benchmarks/transliteration-v1/` 与 `docs/near-sound-adaptation.md` §7.1。
+- 门槛：`TRANSLIT_MIN_SCORE = 0.66`；专名守卫排除普通小写词（`play`）与缩写（`UI/hhh`），借词（`coffee`/`baby`）走显式 `lex` 别名。回归单测见 `tests/test-translit.test.ts` 与 `astrbot-meme-cli/tests/test_phonetic_and_translit.py`（历史标定记录见 `docs/near-sound-adaptation.md` §7.1）。
 
 ## 发现端架构（v0.13 起：两套统计抽取器 + 图梗 + 群聊入池，文献依据见 docs/references.md）
 
